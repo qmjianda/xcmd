@@ -229,6 +229,9 @@ static const xcmd_vfs_ops_t dev_ops = {
 };
 
 int xcmd_vfs_dev_mount(xcmd_vfs_t *vfs, const char *mount_point) {
+    for (int i = 0; i < XCMD_VFS_DEV_MAX_HANDLES; i++) {
+        dev_dir_handles[i].index = -1;
+    }
     return xcmd_vfs_mount(vfs, mount_point, &dev_ops, NULL, 0);
 }
 

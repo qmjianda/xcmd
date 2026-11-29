@@ -1,77 +1,123 @@
 #include "xcmd_cmd.h"
 #include <string.h>
 
-static xcmd_cmd_t *g_cmd_list = NULL;
+static const xcmd_cmd_t *g_cmds[XCMD_CMD_MAX_NUM];
+static int g_cmd_count = 0;
 static xcmd_complete_cb g_path_complete_cb = NULL;
 
 void xcmd_register_path_complete(xcmd_complete_cb cb) {
     g_path_complete_cb = cb;
 }
 
-int xcmd_cmd_register(xcmd_cmd_t *cmds, int count) {
-    if (!cmds || count <= 0) return -1;
-    
-    for (int i = 0; i < count; i++) {
-        cmds[i].next = g_cmd_list;
-        g_cmd_list = &cmds[i];
+static int cmd_name_exists(const char *name) {
+    int i;
+
+    if (!name) return 1;
+    for (i = 0; i < g_cmd_count; i++) {
+        if (g_cmds[i]->name && strcmp(g_cmds[i]->name, name) == 0) {
+            return 1;
+        }
     }
     return 0;
 }
 
-xcmd_cmd_t* xcmd_cmd_find(const char *name) {
+int xcmd_cmd_register(const xcmd_cmd_t *cmds, int count) {
+    int i;
+    int j;
+
+    if (!cmds || count <= 0) return -1;
+    if (g_cmd_count + count > XCMD_CMD_MAX_NUM) return -1;
+
+    /* Validate first: never partially register a table. */
+    for (i = 0; i < count; i++) {
+        if (!cmds[i].name || !cmds[i].func) return -1;
+        if (cmd_name_exists(cmds[i].name)) return -1;
+        for (j = 0; j < i; j++) {
+            if (strcmp(cmds[j].name, cmds[i].name) == 0) return -1;
+        }
+    }
+
+    for (i = 0; i < count; i++) {
+        g_cmds[g_cmd_count++] = &cmds[i];
+    }
+    return 0;
+}
+
+const xcmd_cmd_t* xcmd_cmd_find(const char *name) {
+    int i;
+
     if (!name) return NULL;
-    
-    for (xcmd_cmd_t *p = g_cmd_list; p; p = p->next) {
-        if (strcmp(p->name, name) == 0) {
-            return p;
+    for (i = 0; i < g_cmd_count; i++) {
+        if (g_cmds[i]->name && strcmp(g_cmds[i]->name, name) == 0) {
+            return g_cmds[i];
         }
     }
     return NULL;
 }
 
-xcmd_cmd_t* xcmd_cmd_first(void) {
-    return g_cmd_list;
+const xcmd_cmd_t* xcmd_cmd_first(void) {
+    return g_cmd_count > 0 ? g_cmds[0] : NULL;
+}
+
+const xcmd_cmd_t* xcmd_cmd_next(const xcmd_cmd_t *cmd) {
+    int i;
+
+    if (!cmd) return NULL;
+    for (i = 0; i < g_cmd_count; i++) {
+        if (g_cmds[i] == cmd) {
+            return (i + 1 < g_cmd_count) ? g_cmds[i + 1] : NULL;
+        }
+    }
+    return NULL;
+}
+
+int xcmd_cmd_count(void) {
+    return g_cmd_count;
+}
+
+const xcmd_cmd_t* xcmd_cmdlist_get(void) {
+    return xcmd_cmd_first();
 }
 
 int xcmd_cmd_unregister(const char *name) {
+    int i;
+
     if (!name) return -1;
-    
-    xcmd_cmd_t **prev = &g_cmd_list;
-    xcmd_cmd_t *p = NULL;
-    for (p = g_cmd_list; p; p = p->next) {
-        if (strcmp(name, p->name) == 0) {
-            *prev = p->next;
+    for (i = 0; i < g_cmd_count; i++) {
+        if (g_cmds[i]->name && strcmp(g_cmds[i]->name, name) == 0) {
+            for (int j = i; j < g_cmd_count - 1; j++) {
+                g_cmds[j] = g_cmds[j + 1];
+            }
+            g_cmd_count--;
+            g_cmds[g_cmd_count] = NULL;
             return 0;
         }
-        prev = &p->next;
     }
     return -1;
-}
-
-xcmd_cmd_t* xcmd_cmdlist_get(void) {
-    return g_cmd_list;
 }
 
 int xcmd_unregister_cmd(const char *cmd) {
     return xcmd_cmd_unregister(cmd);
 }
 
-const char* xcmd_cmd_get_name(xcmd_cmd_t *cmd) {
+const char* xcmd_cmd_get_name(const xcmd_cmd_t *cmd) {
     return cmd ? cmd->name : NULL;
 }
 
 int xcmd_complete_default(const char *word, char *matches[], int max) {
-    if (!word || !matches) return 0;
-    
     int count = 0;
-    size_t word_len = strlen(word);
-    
-    for (xcmd_cmd_t *p = g_cmd_list; p && count < max; p = p->next) {
-        if (word_len == 0 || strncmp(p->name, word, word_len) == 0) {
-            matches[count++] = (char*)p->name;
+    int i;
+    size_t word_len;
+
+    if (!word || !matches || max <= 0) return 0;
+
+    word_len = strlen(word);
+    for (i = 0; i < g_cmd_count && count < max; i++) {
+        if (!g_cmds[i]->name) continue;
+        if (word_len == 0 || strncmp(g_cmds[i]->name, word, word_len) == 0) {
+            matches[count++] = (char*)g_cmds[i]->name;
         }
     }
-    
     return count;
 }
 

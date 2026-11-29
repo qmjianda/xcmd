@@ -1,3 +1,5 @@
+#define XCMD_CONFG_FILE "xcmd_confg.h"
+
 #include <string.h>
 #include "stm32f10x.h"
 #include "delay.h"
@@ -19,7 +21,6 @@ int cmd_put_char(uint8_t ch)
     return uartWrChar(ch);
 }
 
-static xcmd_io_term_ctx_t term_ctx;
 static xcmd_session_t session;
 
 int main(void)
@@ -27,16 +28,14 @@ int main(void)
     NVIC_PriorityGroupConfig(NVIC_PriorityGroup_2);
     delay_init(72);
     uartInit(115200);
-    
-    xcmd_io_t *io = XCMD_IO_TERM_STATIC(&term_ctx, cmd_get_char, cmd_put_char);
-    if (!io) {
+
+    if (xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+                                 xcmd_term_get_ansi_ops()) != 0) {
         return -1;
     }
-    
-    xcmd_session_init(&session, io, xcmd_term_get_ansi_ops());
+
     test_cmd_init();
-    test_keys_init();
-    
+
     while(1)
     {
         xcmd_session_task(&session);

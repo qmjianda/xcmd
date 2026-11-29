@@ -1,6 +1,7 @@
 #include "xcmd_session.h"
 #include "xcmd_cmd.h"
 #include "xcmd_default_cmds.h"
+#include "xcmd_parser.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -8,7 +9,9 @@
 #include <stdarg.h>
 
 static xcmd_session_t *g_current_session = NULL;
+static uint8_t g_default_cmds_registered = 0;
 
+#if XCMD_ENABLE_INTERACTIVE
 static int session_complete_hook(xcmd_line_editor_t *le, 
                                 const char *word,
                                 int word_id,
@@ -19,7 +22,7 @@ static int session_complete_hook(xcmd_line_editor_t *le,
     }
     
     const char *cmd_word = xcmd_le_get_word(le, 0);
-    xcmd_cmd_t *cmd = xcmd_cmd_find(cmd_word);
+    const xcmd_cmd_t *cmd = xcmd_cmd_find(cmd_word);
     
     if (cmd && cmd->complete) {
         return cmd->complete(le, word, word_id, matches, max);
@@ -32,6 +35,7 @@ static int session_complete_hook(xcmd_line_editor_t *le,
     
     return 0;
 }
+#endif
 
 uint8_t xcmd_session_get_id(xcmd_session_t *sess) {
     return sess ? sess->session_id : 0xFF;
@@ -47,88 +51,28 @@ void xcmd_session_set_user_data(xcmd_session_t *sess, void *data) {
     }
 }
 
-static char *session_strpbrk(char *s, size_t len, const char *delim) {
-    uint8_t flag = 0;
-    for (size_t i = 0; i < len && s[i] != '\0'; i++) {
-        for (size_t j = 0; delim[j] != '\0'; j++) {
-            if (flag == 0) {
-                if (s[i] == '\"') {
-                    /* Shift string left to remove quote, check boundary */
-                    for (size_t k = i; k < len - 1 && s[k] != '\0'; k++) {
-                        s[k] = s[k + 1];
-                    }
-                    /* Ensure null termination after shift */
-                    s[len - 1] = '\0';
-                    flag = 1;
-                    i--; /* Re-check current position */
-                    continue;
-                }
-            }
-            if (flag) {
-                if (s[i] == '\"') {
-                    /* Shift string left to remove quote, check boundary */
-                    for (size_t k = i; k < len - 1 && s[k] != '\0'; k++) {
-                        s[k] = s[k + 1];
-                    }
-                    /* Ensure null termination after shift */
-                    s[len - 1] = '\0';
-                    flag = 0;
-                    i--; /* Re-check current position */
-                } else {
-                    continue;
-                }
-            }
-            if (s[i] == delim[j]) {
-                return &s[i];
-            }
-        }
-    }
-    return NULL;
-}
-
-static char *session_strtok(char *s, const char *delim, char **save_ptr) {
-    char *token;
-    if (s == NULL) s = *save_ptr;
-    s += strspn(s, delim);
-    if (*s == '\0') return NULL;
-    token = s;
-    s = session_strpbrk(token, strlen(token) + 1, delim);
-    if (s == NULL) {
-        *save_ptr = strchr(token, '\0');
-    } else {
-        *s = '\0';
-        *save_ptr = s + 1;
-    }
-    return token;
-}
-
-static int session_get_param(char *msg, char *delim, char *get[], int max_num) {
-    int i;
-    char *ptr = NULL;
-    char *sp = NULL;
-    ptr = session_strtok(msg, delim, &sp);
-    for (i = 0; ptr != NULL && i < max_num; i++) {
-        get[i] = ptr;
-        ptr = session_strtok(NULL, delim, &sp);
-    }
-    return i;
-}
-
 static int session_cmd_match(xcmd_session_t *sess, int argc, char **argv) {
     uint8_t flag = 0;
     int ret = -1;
-    xcmd_cmd_t *p = NULL;
+    const xcmd_cmd_t *p = NULL;
     
-    for (p = xcmd_cmd_first(); p; p = p->next) {
+    if (argc < 1 || !argv || !argv[0]) {
+        return -1;
+    }
+
+    for (p = xcmd_cmd_first(); p; p = xcmd_cmd_next(p)) {
+        if (!p->name) {
+            continue;
+        }
         if (strcmp(p->name, argv[0]) == 0) {
             flag = 1;
             if (argc > 1) {
                 if ((strcmp(argv[1], "?") == 0) || (strcmp(argv[1], "-h") == 0)) {
-                    xcmd_session_print(sess, "%s\r\n", p->help);
+                    xcmd_session_print(sess, "%s\r\n", p->help ? p->help : "");
                     break;
                 }
             }
-            ret = p->func(argc, argv);
+            ret = p->func ? p->func(argc, argv) : -1;
             break;
         }
     }
@@ -142,6 +86,97 @@ static int session_cmd_match(xcmd_session_t *sess, int argc, char **argv) {
     return ret;
 }
 
+static void session_restore_stdout(xcmd_session_t *sess) {
+    if (sess && sess->saved_stdout) {
+        if (sess->stdout_io && sess->stdout_io->close) {
+            sess->stdout_io->close(sess->stdout_io);
+        }
+        sess->stdout_io = sess->saved_stdout;
+        sess->saved_stdout = NULL;
+    }
+}
+
+static int session_run_line(xcmd_session_t *sess, char *line) {
+    xcmd_session_t *prev;
+    char *argv[XCMD_PARAM_MAX_NUM];
+    int argc;
+    int new_argc;
+    int ret = 0;
+
+    if (!sess || !line) {
+        return -1;
+    }
+
+    prev = g_current_session;
+    g_current_session = sess;
+
+    argc = xcmd_parse_argv(line, argv, XCMD_PARAM_MAX_NUM);
+    if (argc == XCMD_PARSE_TOO_MANY) {
+        xcmd_session_print(sess, "too many arguments (max %d)\r\n",
+                           XCMD_PARAM_MAX_NUM);
+        ret = -1;
+    } else if (argc == XCMD_PARSE_ERROR) {
+        xcmd_session_print(sess, "parse error\r\n");
+        ret = -1;
+    } else if (argc > 0) {
+        xcmd_evt_t evt;
+
+        new_argc = argc;
+        memset(&evt, 0, sizeof(evt));
+        evt.type = XCMD_EVT_PRE_EXEC;
+        evt.data.pre_exec.argc = argc;
+        evt.data.pre_exec.argv = argv;
+        evt.data.pre_exec.new_argc = &new_argc;
+        xcmd_ext_emit(sess, &evt);
+        ret = session_cmd_match(sess, new_argc, argv);
+    }
+
+    session_restore_stdout(sess);
+    g_current_session = prev;
+    return ret;
+}
+
+static void session_register_defaults(void) {
+    if (!g_default_cmds_registered) {
+        default_cmds_init();
+        g_default_cmds_registered = 1;
+    }
+}
+
+static int session_setup(xcmd_session_t *sess,
+                         xcmd_io_t *stdin_io,
+                         xcmd_io_t *stdout_io,
+                         const xcmd_term_ops_t *ops) {
+    if (!sess || !stdin_io || !stdout_io) {
+        return -1;
+    }
+
+    sess->stdin_io = stdin_io;
+    sess->stdout_io = stdout_io;
+    sess->term_io = stdout_io;
+    sess->saved_stdout = NULL;
+
+    if (xcmd_term_init(&sess->term, ops) != 0) {
+        return -1;
+    }
+    xcmd_term_set_io(&sess->term, stdout_io);
+
+    strncpy(sess->prompt, XCMD_DEFAULT_PROMPT, XCMD_PROMPT_MAX_LENGTH);
+    sess->prompt[XCMD_PROMPT_MAX_LENGTH] = '\0';
+
+#if XCMD_ENABLE_INTERACTIVE
+    xcmd_le_init(&sess->editor, &sess->term);
+    sess->editor.user_data = sess;
+    xcmd_le_set_complete_cb(&sess->editor, session_complete_hook);
+    xcmd_le_set_prompt(&sess->editor, sess->prompt);
+#endif
+
+    session_register_defaults();
+
+    sess->initialized = 1;
+    return 0;
+}
+
 int xcmd_session_init(xcmd_session_t *sess,
                       xcmd_io_t *io,
                       const xcmd_term_ops_t *ops) {
@@ -152,95 +187,74 @@ int xcmd_session_init_full(xcmd_session_t *sess,
                            xcmd_io_t *stdin_io,
                            xcmd_io_t *stdout_io,
                            const xcmd_term_ops_t *ops) {
-    static uint8_t first_init = 1;
-    
     if (!sess || !stdin_io || !stdout_io) {
         return -1;
     }
-    
-    memset(sess, 0, sizeof(xcmd_session_t));
-    
-    sess->stdin_io = stdin_io;
-    sess->stdout_io = stdout_io;
-    sess->saved_stdout = NULL;
-    
-    xcmd_term_init(&sess->term, ops);
-    xcmd_term_set_io(&sess->term, stdout_io);
-    
-    xcmd_le_init(&sess->editor, &sess->term);
-    sess->editor.user_data = sess;
-    xcmd_le_set_complete_cb(&sess->editor, session_complete_hook);
-    
-    sess->initialized = 1;
-    
-    if (first_init) {
-        default_cmds_init();
-        first_init = 0;
+
+    memset(sess, 0, sizeof(*sess));
+    return session_setup(sess, stdin_io, stdout_io, ops);
+}
+
+int xcmd_session_init_simple(xcmd_session_t *sess,
+                             int (*get_char)(uint8_t *ch),
+                             int (*put_char)(uint8_t ch),
+                             const xcmd_term_ops_t *ops) {
+    if (!sess) {
+        return -1;
     }
-    
-    return 0;
+
+    memset(sess, 0, sizeof(*sess));
+    if (xcmd_io_simple_init(&sess->simple_io, get_char, put_char) != 0) {
+        return -1;
+    }
+
+    return session_setup(sess, &sess->simple_io.io, &sess->simple_io.io, ops);
 }
 
 int xcmd_session_task(xcmd_session_t *sess) {
+#if XCMD_ENABLE_INTERACTIVE
+    const char *line;
+    char temp[XCMD_LINE_MAX_LENGTH + 1];
+    int ret;
+
     if (!sess || !sess->initialized || !sess->stdin_io) {
         return -1;
     }
-    
+
     g_current_session = sess;
-    
-    const char *line = xcmd_le_readline(&sess->editor, sess->stdin_io, sess->stdout_io, XCMD_DEFAULT_PROMPT);
-    
+
+    line = xcmd_le_readline(&sess->editor, sess->stdin_io, sess->term_io,
+                            sess->prompt[0] ? sess->prompt : XCMD_DEFAULT_PROMPT);
+
     if (line) {
-        char temp[XCMD_LINE_MAX_LENGTH];
-        strncpy(temp, line, sizeof(temp));
-        temp[XCMD_LINE_MAX_LENGTH - 1] = '\0';
-        
-        char *argv[XCMD_PARAM_MAX_NUM];
-        int argc = session_get_param(temp, " ", argv, XCMD_PARAM_MAX_NUM);
-        int new_argc = argc;
-        
-        xcmd_evt_t evt = {
-            .type = XCMD_EVT_PRE_EXEC,
-            .data.pre_exec = { argc, argv, &new_argc }
-        };
-        xcmd_ext_emit(sess, &evt);
-        
-        int ret = session_cmd_match(sess, new_argc, argv);
-        
-        if (sess->saved_stdout) {
-            if (sess->stdout_io && sess->stdout_io->close) {
-                sess->stdout_io->close(sess->stdout_io);
-            }
-            sess->stdout_io = sess->saved_stdout;
-            sess->saved_stdout = NULL;
-        }
-        
+        strncpy(temp, line, XCMD_LINE_MAX_LENGTH);
+        temp[XCMD_LINE_MAX_LENGTH] = '\0';
+
+        ret = session_run_line(sess, temp);
         xcmd_le_reset_line(&sess->editor);
         g_current_session = NULL;
         return ret;
     }
-    
+
     g_current_session = NULL;
     return 0;
+#else
+    (void)sess;
+    return 0;
+#endif
 }
 
-int xcmd_session_exec(xcmd_session_t *sess, char *str) {
+int xcmd_session_exec(xcmd_session_t *sess, const char *str) {
+    char temp[XCMD_LINE_MAX_LENGTH + 1];
+
     if (!sess || !str) {
         return -1;
     }
-    
-    char temp[XCMD_LINE_MAX_LENGTH];
+
     strncpy(temp, str, XCMD_LINE_MAX_LENGTH);
-    temp[XCMD_LINE_MAX_LENGTH - 1] = '\0';
-    
-    char *argv[XCMD_PARAM_MAX_NUM];
-    int argc = session_get_param(temp, " ", argv, XCMD_PARAM_MAX_NUM);
-    
-    if (argc <= 0) {
-        return -1;
-    }
-    
-    return session_cmd_match(sess, argc, argv);
+    temp[XCMD_LINE_MAX_LENGTH] = '\0';
+
+    return session_run_line(sess, temp);
 }
 
 xcmd_io_t* xcmd_session_get_stdin(xcmd_session_t *sess) {
@@ -269,6 +283,7 @@ void xcmd_session_put_str(xcmd_session_t *sess, const char *str) {
     xcmd_io_puts(sess->stdout_io, str);
 }
 
+#if XCMD_ENABLE_INTERACTIVE
 const char* xcmd_session_get_line(xcmd_session_t *sess) {
     return sess ? sess->editor.buffer : NULL;
 }
@@ -278,14 +293,27 @@ void xcmd_session_set_line(xcmd_session_t *sess, const char *str) {
         xcmd_le_set_line(&sess->editor, str);
     }
 }
+#endif
 
 void xcmd_session_set_prompt(xcmd_session_t *sess, const char *prompt) {
-    (void)sess;
-    (void)prompt;
+    if (!sess || !sess->initialized || !prompt) return;
+
+    strncpy(sess->prompt, prompt, XCMD_PROMPT_MAX_LENGTH);
+    sess->prompt[XCMD_PROMPT_MAX_LENGTH] = '\0';
+#if XCMD_ENABLE_INTERACTIVE
+    xcmd_le_set_prompt(&sess->editor, sess->prompt);
+#endif
 }
 
 const char* xcmd_session_get_prompt(xcmd_session_t *sess) {
-    return sess ? sess->editor.prompt : NULL;
+    return sess ? sess->prompt : NULL;
+}
+
+#if XCMD_ENABLE_INTERACTIVE
+void xcmd_session_set_complete_cb(xcmd_session_t *sess, xcmd_le_complete_cb cb) {
+    if (sess) {
+        xcmd_le_set_complete_cb(&sess->editor, cb);
+    }
 }
 
 void xcmd_session_clear(xcmd_session_t *sess) {
@@ -293,16 +321,21 @@ void xcmd_session_clear(xcmd_session_t *sess) {
         xcmd_le_clear_line(&sess->editor);
     }
 }
+#endif
 
 void xcmd_session_reset(xcmd_session_t *sess) {
     if (sess) {
+#if XCMD_ENABLE_INTERACTIVE
         sess->editor.length = 0;
         sess->editor.cursor = 0;
         sess->editor.buffer[0] = '\0';
-        sess->saved_stdout = NULL;
+#endif
+        session_restore_stdout(sess);
+        sess->stdout_io = sess->term_io;
     }
 }
 
+#if XCMD_ENABLE_INTERACTIVE
 void xcmd_session_display_insert_char(xcmd_session_t *sess, char c) {
     if (sess) {
         xcmd_le_insert_char(&sess->editor, c);
@@ -350,7 +383,9 @@ void xcmd_session_display_print(xcmd_session_t *sess, const char *fmt, ...) {
     xcmd_le_set_line(&sess->editor, buf);
 }
 
-#if XCMD_HISTORY_MAX_NUM > 0
+#endif
+
+#if XCMD_ENABLE_INTERACTIVE && XCMD_HISTORY_MAX_NUM > 0
 void xcmd_session_history_insert_current(const char *str) {
     if (g_current_session) {
         xcmd_le_history_append(&g_current_session->editor, str);

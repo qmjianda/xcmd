@@ -1,3 +1,5 @@
+#define XCMD_CONFG_FILE "xcmd_confg.h"
+
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -7,33 +9,34 @@
 #include "xcmd_define.h"
 #include "test.h"
 
-int cmd_get_char(unsigned char *ch)
+int cmd_get_char(uint8_t *ch)
 {
-    *ch = getc(stdin);
+    int c = getc(stdin);
+    if (c == EOF) {
+        return 0;
+    }
+    *ch = (uint8_t)c;
     return 1;
 }
 
-int cmd_put_char(unsigned char ch)
+int cmd_put_char(uint8_t ch)
 {
     putchar(ch);
     return 1;
 }
 
-static xcmd_io_term_ctx_t term_ctx;
 static xcmd_session_t session;
 
 void app_main(void)
 {
-    xcmd_io_t *io = XCMD_IO_TERM_STATIC(&term_ctx, cmd_get_char, cmd_put_char);
-    if (!io) {
+    if (xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+                                 xcmd_term_get_ansi_ops()) != 0) {
         return;
     }
-    
-    xcmd_session_init(&session, io, xcmd_term_get_ansi_ops());
+
     test_cmd_init();
-    test_keys_init();
-    
-    while(1)
+
+    while (1)
     {
         xcmd_session_task(&session);
     }

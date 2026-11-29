@@ -50,6 +50,7 @@ typedef struct xcmd_vfs_ops xcmd_vfs_ops_t;
 #define XCMD_VFS_MODE_WRITE       (1 << 1)
 #define XCMD_VFS_MODE_APPEND      (1 << 2)
 #define XCMD_VFS_MODE_CREATE      (1 << 3)
+#define XCMD_VFS_MODE_TRUNCATE    (1 << 4)
 
 /* Mount flags */
 #define XCMD_MOUNT_FLAG_RDONLY    (1 << 0)
@@ -157,6 +158,7 @@ uint32_t xcmd_vfs_tell(xcmd_vfs_file_t *file);
 int xcmd_vfs_stat(xcmd_vfs_t *vfs, const char *path, xcmd_vfs_stat_t *st);
 int xcmd_vfs_mkdir(xcmd_vfs_t *vfs, const char *path);
 int xcmd_vfs_rm(xcmd_vfs_t *vfs, const char *path);
+int xcmd_vfs_rm_r(xcmd_vfs_t *vfs, const char *path);
 int xcmd_vfs_rename(xcmd_vfs_t *vfs, const char *old_path, const char *new_path);
 
 /* Directory iteration */
@@ -173,8 +175,6 @@ const char* xcmd_vfs_getcwd(xcmd_vfs_t *vfs);
  * Path Utilities
  *============================================================================*/
 
-int xcmd_vfs_parse_path(const char *path, char *mount_point, char *relative_path);
-int xcmd_vfs_join_path(char *dest, const char *base, const char *追加);
 
 #ifdef __cplusplus
 }

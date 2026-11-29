@@ -4,7 +4,9 @@
 #include "xcmd_default_confg.h"
 #include "xcmd_io.h"
 #include "xcmd_term.h"
+#if XCMD_ENABLE_INTERACTIVE
 #include "xcmd_line_editor.h"
+#endif
 #include "xcmd_ext.h"
 #include <stdint.h>
 #include <stddef.h>
@@ -21,21 +23,24 @@ typedef struct xcmd_session xcmd_session_t;
 
 struct xcmd_session {
     xcmd_term_t term;
+#if XCMD_ENABLE_INTERACTIVE
     xcmd_line_editor_t editor;
-    
+#endif
+
     xcmd_io_t *stdin_io;
-    xcmd_io_t *stdout_io;
+    xcmd_io_t *stdout_io;   /* command output, may be redirected */
+    xcmd_io_t *term_io;     /* interactive terminal, never redirected */
     xcmd_io_t *saved_stdout;
-    
-    int (*complete_hook_func)(xcmd_line_editor_t *le,
-                              const char *line,
-                              uint16_t cursor,
-                              char *matches[],
-                              uint16_t max_matches);
-    
+
+    xcmd_io_simple_t simple_io;
+    char prompt[XCMD_PROMPT_MAX_LENGTH + 1];
+
+    xcmd_ext_entry_t ext[XCMD_MAX_EXT];
+    uint8_t ext_count;
+
     uint8_t initialized;
     uint8_t session_id;
-    
+
     void *user_data;
 };
 
@@ -51,6 +56,20 @@ int xcmd_session_init_full(xcmd_session_t *sess,
                            xcmd_io_t *stdin_io,
                            xcmd_io_t *stdout_io,
                            const xcmd_term_ops_t *ops);
+
+/**
+ * @brief Initialize a session from two character callbacks
+ *
+ * This is the recommended porting entry: only get_char and put_char are
+ * required. Internally it builds an xcmd_io_simple_t inside the session.
+ *
+ * get_char: >0 = one byte read, 0 = no data (non-blocking), <0 = error
+ * put_char: <0 = error, >=0 = byte sent
+ */
+int xcmd_session_init_simple(xcmd_session_t *sess,
+                             int (*get_char)(uint8_t *ch),
+                             int (*put_char)(uint8_t ch),
+                             const xcmd_term_ops_t *ops);
 
 uint8_t xcmd_session_get_id(xcmd_session_t *sess);
 void* xcmd_session_get_user_data(xcmd_session_t *sess);
@@ -69,25 +88,24 @@ xcmd_io_t* xcmd_session_get_stdout(xcmd_session_t *sess);
 
 int xcmd_session_task(xcmd_session_t *sess);
 
-int xcmd_session_exec(xcmd_session_t *sess, char *str);
+int xcmd_session_exec(xcmd_session_t *sess, const char *str);
 
 void xcmd_session_print(xcmd_session_t *sess, const char *fmt, ...);
 void xcmd_session_put_str(xcmd_session_t *sess, const char *str);
 
-const char* xcmd_session_get_line(xcmd_session_t *sess);
-void xcmd_session_set_line(xcmd_session_t *sess, const char *str);
 void xcmd_session_set_prompt(xcmd_session_t *sess, const char *prompt);
 const char* xcmd_session_get_prompt(xcmd_session_t *sess);
 
-void xcmd_session_set_complete_hook(xcmd_session_t *sess,
-                                    int (*func)(xcmd_line_editor_t *le,
-                                                const char *line,
-                                                uint16_t cursor,
-                                                char *matches[],
-                                                uint16_t max_matches));
+void xcmd_session_reset(xcmd_session_t *sess);
+
+#if XCMD_ENABLE_INTERACTIVE
+const char* xcmd_session_get_line(xcmd_session_t *sess);
+void xcmd_session_set_line(xcmd_session_t *sess, const char *str);
+
+/* Override the default completion hook; NULL disables completion. */
+void xcmd_session_set_complete_cb(xcmd_session_t *sess, xcmd_le_complete_cb cb);
 
 void xcmd_session_clear(xcmd_session_t *sess);
-void xcmd_session_reset(xcmd_session_t *sess);
 
 /*============================================================================
  * Display Operations
@@ -100,12 +118,13 @@ uint16_t xcmd_session_display_cursor_get(xcmd_session_t *sess);
 void xcmd_session_display_clear(xcmd_session_t *sess);
 char* xcmd_session_display_get(xcmd_session_t *sess);
 void xcmd_session_display_print(xcmd_session_t *sess, const char *fmt, ...);
+#endif
 
 /*============================================================================
  * History Operations
  *============================================================================*/
 
-#if XCMD_HISTORY_MAX_NUM > 0
+#if XCMD_ENABLE_INTERACTIVE && XCMD_HISTORY_MAX_NUM > 0
 void xcmd_session_history_insert_current(const char *str);
 const char* xcmd_session_history_prev_current(void);
 const char* xcmd_session_history_next_current(void);
@@ -123,17 +142,6 @@ xcmd_session_t* xcmd_session_get_current(void);
  *============================================================================*/
 
 void xcmd_session_print_current(const char *fmt, ...);
-
-/*============================================================================
- * Legacy Compatibility (deprecated)
- *============================================================================*/
-
-#ifndef XCMD_NO_DEPRECATED
-int xcmd_session_init_legacy(xcmd_session_t *sess,
-                              int (*get_c)(uint8_t *),
-                              int (*put_c)(uint8_t),
-                              const xcmd_term_ops_t *ops);
-#endif
 
 #ifdef __cplusplus
 }

@@ -13,11 +13,23 @@
 extern   "C" {
 #endif
 
-#ifdef XCMD_CONFG_H
-#include "xcmd_confg.h"
+/*
+ * Explicit user-config entry.
+ *
+ * Define XCMD_CONFG_FILE to a string literal before including any xcmd
+ * header, e.g. -DXCMD_CONFG_FILE='"xcmd_confg.h"' or:
+ *     #define XCMD_CONFG_FILE "xcmd_confg.h"
+ *     #include "xcmd.h"
+ */
+#ifdef XCMD_CONFG_FILE
+#include XCMD_CONFG_FILE
+#elif defined(__has_include)
+#  if __has_include("xcmd_confg.h")
+#    include "xcmd_confg.h"
+#  endif
 #endif
 
-#define VERSION "1.2.0"
+#define VERSION "2.0.0-rc1"
 
 #ifndef XCMD_LINE_MAX_LENGTH
 #define XCMD_LINE_MAX_LENGTH    (64)
@@ -35,6 +47,18 @@ extern   "C" {
 #define XCMD_PARAM_MAX_NUM      (8)
 #endif
 
+#ifndef XCMD_PROMPT_MAX_LENGTH
+#define XCMD_PROMPT_MAX_LENGTH  (32)
+#endif
+
+#ifndef XCMD_ENABLE_INTERACTIVE
+#define XCMD_ENABLE_INTERACTIVE (1)
+#endif
+
+#ifndef XCMD_ENABLE_UTF8
+#define XCMD_ENABLE_UTF8        XCMD_ENABLE_INTERACTIVE
+#endif
+
 #if XCMD_PRINT_BUF_MAX_LENGTH <  (XCMD_LINE_MAX_LENGTH+32)
 #undef XCMD_PRINT_BUF_MAX_LENGTH
 #define XCMD_PRINT_BUF_MAX_LENGTH   (XCMD_LINE_MAX_LENGTH+32)
@@ -44,26 +68,8 @@ extern   "C" {
 #define XCMD_DEFAULT_PROMPT     "-> "
 #endif
 
-#ifndef XCMD_DEFAULT_PROMPT_COLOR
-#define XCMD_DEFAULT_PROMPT_COLOR   TX_GREEN
-#endif
-
-/* Session lock macros for thread safety
- * User can override these to implement actual locking
- * Default is no-op (single-threaded environments)
- */
-#ifndef XCMD_SESSION_LOCK
-#define XCMD_SESSION_LOCK(sess)   ((void)0)
-#endif
-#ifndef XCMD_SESSION_UNLOCK
-#define XCMD_SESSION_UNLOCK(sess) ((void)0)
-#endif
-
 #ifndef XCMD_IO_MAX_DEVICES
 #define XCMD_IO_MAX_DEVICES     (8)
-#endif
-
-#ifndef XCMD_NO_DEPRECATED
 #endif
 
 #ifdef __cplusplus

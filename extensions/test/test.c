@@ -13,24 +13,6 @@
 #include "xcmd_define.h"
 #include "test.h"
 
-#define EXIT_MESSAGE() xcmd_print(g_cmder, "press \"q\" or \"Q\" to exit!\r\n")
-
-#define EXIT_CHECK()                 \
-    do                               \
-        (toupper(GET_CHAR()) == 'Q') \
-        {                            \
-            uint8_t c;               \
-            if (GET_CHAR(&c))        \
-            {                        \
-                switch (c)           \
-                case 'q':            \
-                case 'Q':            \
-                case 0x1B:           \
-                    return;          \
-            }                        \
-        }                            \
-    while (0);
-
 static uint8_t param_check(int need, int argc, char*argv[])
 {
     uint8_t i,ret = 0;
@@ -147,7 +129,7 @@ static int cmd_print_color(int argc, char* argv[])
     return 0;
 }
 
-static xcmd_cmd_t cmds[] = {
+static const xcmd_cmd_t cmds[] = {
     {"history", cmd_history, "show history list", NULL},
     {"example", cmd_example, "example [-f|-i|-s] [val]", NULL},
     {"delcmd",  cmd_delete_cmd, "delete cmd [val]", NULL},

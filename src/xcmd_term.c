@@ -5,8 +5,8 @@
 #include <string.h>
 
 int xcmd_term_init(xcmd_term_t *term, const xcmd_term_ops_t *ops) {
-    if (!term || !ops) return -1;
-    term->ops = ops;
+    if (!term) return -1;
+    term->ops = ops ? ops : xcmd_term_get_dumb_ops();
     term->io = NULL;
     return 0;
 }

@@ -55,21 +55,25 @@ static int fatfs_unmount(void *fs_data) {
 }
 
 static BYTE fatfs_mode_to_fatfs(uint8_t mode) {
-    BYTE res = 0;
+    BYTE res;
+
     if (mode & XCMD_VFS_MODE_READ) {
-        if (mode & XCMD_VFS_MODE_WRITE) {
-            res = FA_READ | FA_WRITE;
-        } else {
-            res = FA_READ;
-        }
+        res = (mode & XCMD_VFS_MODE_WRITE) ? (FA_READ | FA_WRITE) : FA_READ;
     } else if (mode & XCMD_VFS_MODE_WRITE) {
-        res = FA_WRITE | FA_CREATE_ALWAYS;
+        res = FA_WRITE;
+        if (mode & XCMD_VFS_MODE_TRUNCATE) {
+            res |= FA_CREATE_ALWAYS;
+        } else if (mode & XCMD_VFS_MODE_CREATE) {
+            res |= FA_OPEN_ALWAYS;
+        } else {
+            res |= FA_OPEN_EXISTING;
+        }
+    } else {
+        res = FA_OPEN_EXISTING;
     }
+
     if (mode & XCMD_VFS_MODE_APPEND) {
         res |= FA_OPEN_APPEND;
-    }
-    if (mode & XCMD_VFS_MODE_CREATE) {
-        res |= FA_CREATE_NEW;
     }
     return res;
 }

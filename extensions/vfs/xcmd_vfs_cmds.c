@@ -36,13 +36,18 @@ static int cmd_ls(int argc, char* argv[]) {
         return -1;
     }
     
-    while (xcmd_vfs_readdir(&dir, &st) == 0) {
-        if (st.attr & XCMD_VFS_ATTR_DIRECTORY) {
-            xcmd_session_print_current("\x1B[34m%-20s\x1B[0m", st.name);
-        } else {
-            xcmd_session_print_current("%-20s", st.name);
+    {
+        xcmd_session_t *sess = xcmd_session_get_current();
+        int ansi = sess && sess->term.ops == xcmd_term_get_ansi_ops();
+
+        while (xcmd_vfs_readdir(&dir, &st) == 0) {
+            if ((st.attr & XCMD_VFS_ATTR_DIRECTORY) && ansi) {
+                xcmd_session_print_current("\x1B[34m%-20s\x1B[0m", st.name);
+            } else {
+                xcmd_session_print_current("%-20s", st.name);
+            }
+            xcmd_session_print_current("  %lu\r\n", (unsigned long)st.size);
         }
-        xcmd_session_print_current("  %lu\r\n", (unsigned long)st.size);
     }
     
     xcmd_vfs_closedir(&dir);
@@ -87,19 +92,29 @@ static int cmd_mkdir(int argc, char* argv[]) {
 }
 
 static int cmd_rm(int argc, char* argv[]) {
+    int recursive = 0;
+    const char *target;
+    xcmd_vfs_t *vfs;
+
     if (argc < 2) {
         xcmd_session_print_current("Usage: rm [-r] <path>\r\n");
         return -1;
     }
-    
-    xcmd_vfs_t *vfs = xcmd_vfs_get_global();
-    
-    if (strcmp(argv[1], "-r") == 0 && argc > 2) {
-        return cmd_rm(argc - 1, argv + 1);
+
+    if (strcmp(argv[1], "-r") == 0) {
+        if (argc < 3) {
+            xcmd_session_print_current("Usage: rm [-r] <path>\r\n");
+            return -1;
+        }
+        recursive = 1;
+        target = argv[2];
+    } else {
+        target = argv[1];
     }
-    
-    if (xcmd_vfs_rm(vfs, argv[1]) != 0) {
-        xcmd_session_print_current("Cannot remove: %s\r\n", argv[1]);
+
+    vfs = xcmd_vfs_get_global();
+    if ((recursive ? xcmd_vfs_rm_r(vfs, target) : xcmd_vfs_rm(vfs, target)) != 0) {
+        xcmd_session_print_current("Cannot remove: %s\r\n", target);
         return -1;
     }
     return 0;
@@ -144,16 +159,16 @@ static int cmd_cp(int argc, char* argv[]) {
         return -1;
     }
     
-    xcmd_vfs_file_t *dst = xcmd_vfs_open(vfs, argv[2], XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE);
+    xcmd_vfs_file_t *dst = xcmd_vfs_open(vfs, argv[2], XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE | XCMD_VFS_MODE_TRUNCATE);
     if (!dst) {
         xcmd_session_print_current("Cannot create destination: %s\r\n", argv[2]);
         xcmd_vfs_close(src);
         return -1;
     }
     
-    char buf[512];
+    char buf[128];
     int len;
-    while ((len = xcmd_vfs_read(src, buf, 512)) > 0) {
+    while ((len = xcmd_vfs_read(src, buf, sizeof(buf))) > 0) {
         if (xcmd_vfs_write(dst, buf, len) != len) {
             xcmd_session_print_current("Write error\r\n");
             xcmd_vfs_close(src);
@@ -211,25 +226,24 @@ static int cmd_touch(int argc, char* argv[]) {
     return 0;
 }
 
-static xcmd_cmd_t vfs_cmds[] = {
-    {"ls", cmd_ls, "list directory contents", NULL},
-    {"cd", cmd_cd, "change directory", NULL},
-    {"pwd", cmd_pwd, "print working directory", NULL},
-    {"mkdir", cmd_mkdir, "make directory", NULL},
-    {"rm", cmd_rm, "remove file or directory", NULL},
-    {"cat", cmd_cat, "display file contents", NULL},
-    {"cp", cmd_cp, "copy file", NULL},
-    {"mv", cmd_mv, "move/rename file", NULL},
-    {"df", cmd_df, "show disk free space", NULL},
-    {"touch", cmd_touch, "create empty file", NULL},
+static const xcmd_cmd_t vfs_cmds[] = {
+    {"ls", cmd_ls, "list directory contents", NULL, NULL},
+    {"cd", cmd_cd, "change directory", NULL, NULL},
+    {"pwd", cmd_pwd, "print working directory", NULL, NULL},
+    {"mkdir", cmd_mkdir, "make directory", NULL, NULL},
+    {"rm", cmd_rm, "remove file or directory", NULL, NULL},
+    {"cat", cmd_cat, "display file contents", NULL, NULL},
+    {"cp", cmd_cp, "copy file", NULL, NULL},
+    {"mv", cmd_mv, "move/rename file", NULL, NULL},
+    {"df", cmd_df, "show disk free space", NULL, NULL},
+    {"touch", cmd_touch, "create empty file", NULL, NULL},
 };
 
-void xcmd_vfs_register_cmds(void) {
+void xcmd_vfs_register_cmds(xcmd_session_t *sess) {
     xcmd_vfs_cmds_init();
     xcmd_register_path_complete(xcmd_vfs_complete_path);
     xcmd_cmd_register(vfs_cmds, sizeof(vfs_cmds) / sizeof(xcmd_cmd_t));
-    
-    xcmd_session_t *sess = xcmd_session_get_current();
+
     if (sess) {
         vfs_redirect_init(sess, &g_vfs);
     }

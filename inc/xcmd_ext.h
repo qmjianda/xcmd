@@ -30,6 +30,15 @@ typedef struct {
 
 typedef int (*xcmd_ext_handler_t)(xcmd_evt_t *evt);
 
+#ifndef XCMD_MAX_EXT
+#define XCMD_MAX_EXT 2
+#endif
+
+typedef struct {
+    xcmd_ext_handler_t handler;
+    void *user_data;
+} xcmd_ext_entry_t;
+
 int xcmd_ext_register(xcmd_session_t *sess,
                        xcmd_ext_handler_t handler,
                        void *user_data);

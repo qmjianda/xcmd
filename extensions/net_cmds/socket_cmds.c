@@ -96,7 +96,7 @@ static int xcmd_udp_service(int argc, char** argv)
     return 0;
 }
 
-static xcmd_cmd_t cmds[] = {
+static const xcmd_cmd_t cmds[] = {
     {"udp_client", xcmd_udp_client, "Usage: udp_client ip port msg", NULL},
     {"udp_service", xcmd_udp_service, "Usage: udp_service [ip] [port:default(8080)]", NULL},
 };

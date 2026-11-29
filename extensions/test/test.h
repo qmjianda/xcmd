@@ -16,7 +16,6 @@ extern   "C" {
 
 
 void test_cmd_init(void);
-void test_keys_init(void);
 
 #ifdef __cplusplus
         }

@@ -33,6 +33,26 @@ struct xcmd_io {
     void               *user_data;
 };
 
+/**
+ * @brief Two-callback transport adapter
+ *
+ * This is the recommended porting path: provide one "get one byte" and one
+ * "put one byte" function, and let xcmd_io_simple_init() build the full
+ * xcmd_io_t around them.
+ *
+ * io MUST remain the first member: the adapter casts xcmd_io_t* back to
+ * xcmd_io_simple_t*, so no extra user_data indirection is needed.
+ */
+typedef struct {
+    xcmd_io_t io;
+    int (*get_char)(uint8_t *ch);
+    int (*put_char)(uint8_t ch);
+} xcmd_io_simple_t;
+
+int xcmd_io_simple_init(xcmd_io_simple_t *sio,
+                        int (*get_char)(uint8_t *ch),
+                        int (*put_char)(uint8_t ch));
+
 static inline int xcmd_io_read(xcmd_io_t *io, void *buf, size_t len) {
     if (!io || !io->read) return XCMD_IO_ERROR;
     return io->read(io, buf, len);

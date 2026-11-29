@@ -45,7 +45,7 @@ static int vfs_ext_handler(xcmd_evt_t *evt) {
     
     /* Open file for write */
     xcmd_vfs_file_t *file = xcmd_vfs_open(vfs_ctx.vfs, filename,
-                                          XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE);
+                                          XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE | XCMD_VFS_MODE_TRUNCATE);
     if (!file) {
         evt->handled = 1;
         return -1;
@@ -95,7 +95,7 @@ xcmd_io_t* xcmd_vfs_redirect_open(xcmd_vfs_t *vfs, const char *target) {
     
     /* 打开文件（VFS 会根据挂载点选择后端） */
     xcmd_vfs_file_t *file = xcmd_vfs_open(vfs, target, 
-                                          XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE);
+                                          XCMD_VFS_MODE_WRITE | XCMD_VFS_MODE_CREATE | XCMD_VFS_MODE_TRUNCATE);
     if (!file) {
         return NULL;
     }

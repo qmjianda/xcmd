@@ -25,7 +25,7 @@ static int cmd_run(int argc, char* argv[])
     return 0;
 }
 
-static xcmd_cmd_t cmds[] = {
+static const xcmd_cmd_t cmds[] = {
     {"run", cmd_run, HELP_RUN, NULL},
 };
 

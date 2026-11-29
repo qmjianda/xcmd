@@ -31,7 +31,7 @@ static int cmd_redirect_info(int argc, char* argv[])
     return 0;
 }
 
-static xcmd_cmd_t redirect_cmds[] = {
+static const xcmd_cmd_t redirect_cmds[] = {
     {"redirect_test", cmd_redirect_test, "test redirect to file/device", NULL},
     {"redirect_info", cmd_redirect_info, "show redirect test info", NULL},
 };

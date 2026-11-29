@@ -1,5 +1,6 @@
 #dir
 *build/
+build-*/
 *Output/
 *DebugConfig/
 *Listings/

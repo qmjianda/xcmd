@@ -32,66 +32,52 @@ static int cmd_exit(int argc, char* argv[])
     return 0;
 }
 
-static xcmd_cmd_t linux_cmds[] = {
+static const xcmd_cmd_t linux_cmds[] = {
     {"exit", cmd_exit, "exit the program", NULL},
 };
 
-int getch(void)
+static struct termios g_old_term;
+static int g_raw_mode = 0;
+
+static void linux_term_raw(void)
 {
-    struct termios tm, tm_old;
-    int fd = 0, ch;
+    struct termios tm;
 
-    if (tcgetattr(fd, &tm) < 0)
-    {
-        return -1;
+    if (tcgetattr(0, &tm) < 0) {
+        return;
     }
-    tm_old = tm;
+    g_old_term = tm;
     cfmakeraw(&tm);
-    if (tcsetattr(fd, TCSANOW, &tm) < 0)
-    {
-        return -1;
+    if (tcsetattr(0, TCSANOW, &tm) == 0) {
+        g_raw_mode = 1;
     }
-
-    ch = getchar();
-    if (tcsetattr(fd, TCSANOW, &tm_old) < 0)
-    {
-        return -1;
-    }
-
-    return ch;
 }
 
-int linux_read(xcmd_io_t *io, void *buf, size_t len)
+static void linux_term_restore(void)
 {
-    char *char_buf = (char *)buf;
-    char_buf[0] = getch();
+    if (g_raw_mode) {
+        tcsetattr(0, TCSANOW, &g_old_term);
+        g_raw_mode = 0;
+    }
+}
+
+int linux_get_char(uint8_t *ch)
+{
+    uint8_t c;
+
+    if (read(0, &c, 1) <= 0) {
+        return 0;
+    }
+    *ch = c;
     return 1;
 }
 
-int linux_write(xcmd_io_t *io, const void *buf, size_t len)
+int linux_put_char(uint8_t ch)
 {
-    const char *char_buf = (const char *)buf;
-    while (len--) {
-        putchar(*char_buf++);
-    }
+    putchar(ch);
     fflush(stdout);
-    return len; 
+    return 1;
 }
-
-int linux_flush(xcmd_io_t *io)
-{
-    fflush(stdout);
-    return 0;
-}
-
-xcmd_io_t linux_io = {
-    .read = linux_read,
-    .write = linux_write,
-    .flush = linux_flush,
-    .close = NULL,
-    .readable = NULL,
-    .user_data = NULL
-};
 
 xcmd_session_t session;
 
@@ -140,10 +126,9 @@ int main(void)
         return -1;
     }
 
-    xcmd_io_t *io = &linux_io;
     xcmd_session_t *sess = &session;
     
-    if (xcmd_session_init(sess, io, term_ops) != 0) {
+    if (xcmd_session_init_simple(sess, linux_get_char, linux_put_char, term_ops) != 0) {
         printf("Failed to init xcmd session\r\n");
         return -1;
     }
@@ -152,7 +137,7 @@ int main(void)
     ex_cmds_init();
     socket_cmds_init();
     ex_list_init();
-    xcmd_vfs_register_cmds();
+    xcmd_vfs_register_cmds(sess);
     ex_redirect_init();
     xcmd_cmd_register(linux_cmds, sizeof(linux_cmds)/sizeof(xcmd_cmd_t));
     
@@ -160,9 +145,13 @@ int main(void)
     printf("Redirect test: 'redirect_test > /test.txt' or 'redirect_test > /dev/null'\r\n\r\n");
     
     xcmd_session_exec(sess, "logo");
+
+    linux_term_raw();
+    atexit(linux_term_restore);
     while (!g_exit_requested)
     {
         xcmd_session_task(sess);
     }
+    linux_term_restore();
     return 0;
 }

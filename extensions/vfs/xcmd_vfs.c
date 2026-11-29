@@ -201,7 +201,9 @@ static void vfs_make_relative_path(char *dest, const char *mount_point, const ch
         return;
     }
 
-    if (full_path[mp_len] == '/') {
+    if (full_path[mp_len] == '\0') {
+        strcpy(dest, "/");
+    } else if (full_path[mp_len] == '/') {
         strcpy(dest, full_path + mp_len);
     } else {
         strcpy(dest, full_path + mp_len - 1);
@@ -324,6 +326,50 @@ int xcmd_vfs_rm(xcmd_vfs_t *vfs, const char *path) {
     return mnt->ops->rm(mnt->fs_data, rel_path);
 }
 
+static int vfs_rm_recursive(xcmd_vfs_t *vfs, const char *path, int depth) {
+    xcmd_vfs_stat_t st;
+    xcmd_vfs_dir_t dir;
+    char child[XCMD_VFS_PATH_MAX];
+
+    if (!vfs || !path || depth > 8) return -1;
+
+    if (xcmd_vfs_stat(vfs, path, &st) != 0) {
+        return xcmd_vfs_rm(vfs, path);
+    }
+
+    if (!(st.attr & XCMD_VFS_ATTR_DIRECTORY)) {
+        return xcmd_vfs_rm(vfs, path);
+    }
+
+    if (xcmd_vfs_opendir(&dir, vfs, path) != 0) {
+        return -1;
+    }
+
+    while (xcmd_vfs_readdir(&dir, &st) == 0) {
+        int n;
+        const char *sep;
+
+        if (!st.name[0] || strcmp(st.name, ".") == 0 || strcmp(st.name, "..") == 0) {
+            continue;
+        }
+
+        sep = (path[0] != '\0' && path[strlen(path) - 1] == '/') ? "" : "/";
+        n = snprintf(child, sizeof(child), "%s%s%s", path, sep, st.name);
+        if (n < 0 || (size_t)n >= sizeof(child) ||
+            vfs_rm_recursive(vfs, child, depth + 1) != 0) {
+            xcmd_vfs_closedir(&dir);
+            return -1;
+        }
+    }
+
+    xcmd_vfs_closedir(&dir);
+    return xcmd_vfs_rm(vfs, path);
+}
+
+int xcmd_vfs_rm_r(xcmd_vfs_t *vfs, const char *path) {
+    return vfs_rm_recursive(vfs, path, 0);
+}
+
 int xcmd_vfs_rename(xcmd_vfs_t *vfs, const char *old_path, const char *new_path) {
     if (!vfs || !old_path || !new_path) return -1;
 
@@ -428,8 +474,4 @@ int xcmd_vfs_chdir(xcmd_vfs_t *vfs, const char *path) {
 
 const char* xcmd_vfs_getcwd(xcmd_vfs_t *vfs) {
     return vfs ? vfs->cwd : "/";
-}
-
-int xcmd_vfs_parse_path(const char *path, char *mount_point, char *relative_path) {
-    return 0;
 }

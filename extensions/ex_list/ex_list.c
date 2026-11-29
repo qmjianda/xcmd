@@ -268,7 +268,7 @@ static int List_traverse(int argc, char* argv[])
     return 0; 
 }
 
-static xcmd_cmd_t cmds[] = {
+static const xcmd_cmd_t cmds[] = {
     {"list",   list_test, "list test demo", NULL},
     {"list1",   list_note_del, "list note del demo", NULL},
     {"list2",   list_note_rep, "list note replace demo", NULL},

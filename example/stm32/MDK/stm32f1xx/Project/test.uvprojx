@@ -336,7 +336,7 @@
             <v6Rtti>0</v6Rtti>
             <VariousControls>
               <MiscControls></MiscControls>
-              <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD</Define>
+              <Define>USE_STDPERIPH_DRIVER,STM32F10X_MD,XCMD_CONFG_FILE="xcmd_confg.h"</Define>
               <Undefine></Undefine>
               <IncludePath>..\Libraries\CMSIS\Device\ST\STM32F10x\Include;..\Libraries\STM32F10x_StdPeriph_Driver\inc;..\Libraries\CMSIS\Include;..\User;..\User\port;..\..\..\..\..\inc;..\lib\inc;..\..\..\..\..\extensions\test</IncludePath>
             </VariousControls>
@@ -559,19 +559,69 @@
           <GroupName>xcmd</GroupName>
           <Files>
             <File>
-              <FileName>xcmd.c</FileName>
+              <FileName>xcmd_io.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\..\..\..\src\xcmd.c</FilePath>
+              <FilePath>..\..\..\..\..\src\xcmd_io.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_ext.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_ext.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_parser.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_parser.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_session.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_session.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_line_editor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_line_editor.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_key.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_keymap.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_keymap.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_utf8.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_utf8.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_term.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_term.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_term_ansi.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_term_ansi.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_term_dumb.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_term_dumb.c</FilePath>
+            </File>
+            <File>
+              <FileName>xcmd_cmd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\src\xcmd_cmd.c</FilePath>
             </File>
             <File>
               <FileName>xcmd_default_cmds.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\..\..\src\xcmd_default_cmds.c</FilePath>
-            </File>
-            <File>
-              <FileName>xcmd_default_keys.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\..\..\..\src\xcmd_default_keys.c</FilePath>
             </File>
           </Files>
         </Group>

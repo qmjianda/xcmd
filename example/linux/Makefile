@@ -1,6 +1,7 @@
 BIN = xcmder
 CC = gcc
-CFLAGS = -g -O0 -Wall -I./ -I../../inc -I../../extensions/vfs -DXCMD_USE_VFS
+CFLAGS = -g -O0 -Wall -MMD -MP -I./ -I../../inc -I../../extensions/vfs \
+         -DXCMD_USE_VFS -DXCMD_CONFG_FILE='"xcmd_confg.h"'
 
 SRC_DIR = ../../src
 EXT_DIR = ../../extensions
@@ -8,7 +9,11 @@ BUILD_DIR = build
 
 SRC = $(SRC_DIR)/xcmd_io.c \
        $(SRC_DIR)/xcmd_ext.c \
+       $(SRC_DIR)/xcmd_parser.c \
        $(SRC_DIR)/xcmd_session.c \
+       $(SRC_DIR)/xcmd_key.c \
+       $(SRC_DIR)/xcmd_keymap.c \
+       $(SRC_DIR)/xcmd_utf8.c \
        $(SRC_DIR)/xcmd_line_editor.c \
        $(SRC_DIR)/xcmd_term.c \
        $(SRC_DIR)/xcmd_term_ansi.c \
@@ -84,5 +89,7 @@ $(BUILD_DIR)/ex_redirect.o: ex_redirect.c | $(BUILD_DIR)
 
 clean:
 	rm -rf $(BUILD_DIR) $(BIN) $(BIN).map
+
+-include $(OBJ:.o=.d)
 
 .PHONY: all clean

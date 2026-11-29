@@ -1,81 +1,108 @@
 #include "xcmd_line_editor.h"
 #include "xcmd_term.h"
 #include <string.h>
-#include <ctype.h>
-
-#define IS_ALPHA(c)  (((c) >= 'A' && (c) <= 'Z') || ((c) >= 'a' && (c) <= 'z'))
-#define IS_NUMBER(c)  ((c) >= '0' && (c) <= '9')
-#define IS_PRINT(c)    ((c) >= 32 && (c) <= 126)
-
-#define ESC_STATE_IDLE     0
-#define ESC_STATE_ESC      1
-#define ESC_STATE_BRACKET  2
-#define ESC_STATE_END      3
 
 /*============================================================================
- * Key Handler Types and Tables (Table-Driven)
+ * Output helpers
  *============================================================================*/
-
-typedef void (*xcmd_le_void_handler_t)(xcmd_line_editor_t *le);
-
-#define VOID_HANDLER(func) ((xcmd_le_void_handler_t)(func))
-
-/* ESC sequence handlers - indexed by escape length and last byte for O(1) lookup */
-typedef struct {
-    const char             *seq;
-    uint8_t               len;
-    xcmd_le_void_handler_t handler;
-} xcmd_escape_entry_t;
-
-static const xcmd_escape_entry_t escape_table[] = {
-#if XCMD_LE_HISTORY_MAX_NUM > 0
-    { XCMD_KEY_UP,        3, VOID_HANDLER(xcmd_le_key_up) },
-    { XCMD_KEY_DW,        3, VOID_HANDLER(xcmd_le_key_down) },
-#endif
-    { XCMD_KEY_RIGHT,     3, VOID_HANDLER(xcmd_le_cursor_right) },
-    { XCMD_KEY_LEFT,      3, VOID_HANDLER(xcmd_le_cursor_left) },
-    { XCMD_KEY_HOME,      3, VOID_HANDLER(xcmd_le_cursor_home) },
-    { XCMD_KEY_HOME2,     4, VOID_HANDLER(xcmd_le_cursor_home) },
-    { XCMD_KEY_END,       3, VOID_HANDLER(xcmd_le_cursor_end) },
-    { XCMD_KEY_END2,      4, VOID_HANDLER(xcmd_le_cursor_end) },
-    { XCMD_KEY_DELETE,    4, VOID_HANDLER(xcmd_le_delete_char_forward) },
-    { XCMD_KEY_CTR_RIGHT, 6, VOID_HANDLER(xcmd_le_word_right) },
-    { XCMD_KEY_CTR_LEFT,  6, VOID_HANDLER(xcmd_le_word_left) },
-};
-#define ESC_TABLE_SIZE (sizeof(escape_table) / sizeof(escape_table[0]))
-
-/* Single-byte key handlers - indexed by byte value for O(1) lookup */
-typedef struct {
-    uint8_t               byte;
-    xcmd_le_void_handler_t handler;
-} xcmd_byte_entry_t;
-
-static const xcmd_byte_entry_t byte_table[] = {
-    { XCMD_KEY_BACKSPACE[0], VOID_HANDLER(xcmd_le_delete_char) },
-    { XCMD_KEY_CTR_H[0],     VOID_HANDLER(xcmd_le_delete_char) },
-    { XCMD_KEY_CTR_A[0],     VOID_HANDLER(xcmd_le_cursor_home) },
-    { XCMD_KEY_CTR_E[0],     VOID_HANDLER(xcmd_le_cursor_end) },
-    { XCMD_KEY_CTR_K[0],     VOID_HANDLER(xcmd_le_delete_to_end) },
-    { XCMD_KEY_CTR_U[0],     VOID_HANDLER(xcmd_le_delete_to_start) },
-    { XCMD_KEY_CTR_C[0],     VOID_HANDLER(xcmd_le_key_ctrl_c) },
-};
-#define BYTE_TABLE_SIZE (sizeof(byte_table) / sizeof(byte_table[0]))
 
 static void le_putc(xcmd_line_editor_t *le, uint8_t c) {
     if (le->io) {
         xcmd_io_putc(le->io, c);
+    } else if (le->term && le->term->io) {
+        xcmd_io_putc(le->term->io, c);
     }
 }
 
 static void le_write(xcmd_line_editor_t *le, const char *str) {
     if (le->io) {
         xcmd_io_puts(le->io, str);
+    } else if (le->term && le->term->io) {
+        xcmd_io_puts(le->term->io, str);
     }
+}
+
+static void le_write_bytes(xcmd_line_editor_t *le, const char *buf, size_t len) {
+    if (le->io) {
+        xcmd_io_write(le->io, buf, len);
+    } else if (le->term && le->term->io) {
+        xcmd_io_write(le->term->io, buf, len);
+    }
+}
+
+static uint16_t le_width_range(const char *buf, uint16_t start, uint16_t end) {
+#if XCMD_ENABLE_UTF8
+    uint16_t width = 0;
+    uint16_t i = start;
+
+    while (i < end) {
+        uint32_t cp;
+        int n = xcmd_utf8_decode(buf + i, &cp);
+        if (n > 0 && i + n <= end) {
+            width += (uint16_t)xcmd_utf8_width(cp);
+            i += (uint16_t)n;
+        } else {
+            width++;
+            i++;
+        }
+    }
+    return width;
+#else
+    (void)buf;
+    return end - start;
+#endif
+}
+
+static uint16_t le_prev_boundary(xcmd_line_editor_t *le, uint16_t pos) {
+#if XCMD_ENABLE_UTF8
+    return (uint16_t)xcmd_utf8_prev(le->buffer, pos);
+#else
+    (void)le;
+    return pos > 0 ? pos - 1 : 0;
+#endif
+}
+
+static uint16_t le_next_boundary(xcmd_line_editor_t *le, uint16_t pos) {
+#if XCMD_ENABLE_UTF8
+    return (uint16_t)xcmd_utf8_next(le->buffer, le->length, pos);
+#else
+    return pos < le->length ? pos + 1 : le->length;
+#endif
+}
+
+static uint32_t le_cp_at(xcmd_line_editor_t *le, uint16_t pos, uint16_t *len) {
+    uint32_t cp = 0;
+    int n = 0;
+
+#if XCMD_ENABLE_UTF8
+    n = xcmd_utf8_decode(le->buffer + pos, &cp);
+    if (n <= 0) {
+        cp = (uint8_t)le->buffer[pos];
+        n = 1;
+    }
+#else
+    cp = (uint8_t)le->buffer[pos];
+    n = 1;
+#endif
+    if (len) *len = (uint16_t)n;
+    return cp;
+}
+
+static int le_is_word_cp(uint32_t cp) {
+    if ((cp >= '0' && cp <= '9') ||
+        (cp >= 'A' && cp <= 'Z') ||
+        (cp >= 'a' && cp <= 'z')) {
+        return 1;
+    }
+#if XCMD_ENABLE_UTF8
+    if (cp >= 0x80) return 1;
+#endif
+    return 0;
 }
 
 void xcmd_le_refresh(xcmd_line_editor_t *le) {
     if (!le || !le->term) return;
-    
+
     if (le->term->ops && le->term->ops->clear_line) {
         le->term->ops->clear_line(le->term);
     } else {
@@ -85,29 +112,32 @@ void xcmd_le_refresh(xcmd_line_editor_t *le) {
         }
         le_putc(le, '\r');
     }
-    
+
     if (le->prompt) {
         le_write(le, le->prompt);
     }
-    
+
     if (le->length > 0) {
         le_write(le, le->buffer);
     }
-    
-    if (le->cursor < le->length) {
-        uint16_t diff = le->length - le->cursor;
-        for (uint16_t i = 0; i < diff; i++) {
+
+    {
+        uint16_t width = le_width_range(le->buffer, le->cursor, le->length);
+        for (uint16_t i = 0; i < width; i++) {
             le_putc(le, '\b');
         }
     }
+
+    le->prompt_drawn = 1;
 }
 
 int xcmd_le_init(xcmd_line_editor_t *le, xcmd_term_t *term) {
     if (!le || !term) return -1;
-    
+
     memset(le, 0, sizeof(xcmd_line_editor_t));
     le->term = term;
-    
+    xcmd_key_decoder_init(&le->decoder);
+
     return 0;
 }
 
@@ -117,321 +147,430 @@ void xcmd_le_set_complete_cb(xcmd_line_editor_t *le, xcmd_le_complete_cb cb) {
     }
 }
 
+void xcmd_le_set_prompt(xcmd_line_editor_t *le, const char *prompt) {
+    if (!le) return;
+    le->prompt = prompt;
+    le->prompt_len = prompt ? (uint16_t)strlen(prompt) : 0;
+#if XCMD_ENABLE_UTF8
+    le->prompt_width = prompt ? (uint16_t)xcmd_utf8_str_width(prompt, le->prompt_len) : 0;
+#else
+    le->prompt_width = le->prompt_len;
+#endif
+    le->prompt_drawn = 0;
+}
+
+const char* xcmd_le_get_line(xcmd_line_editor_t *le) {
+    return le ? le->buffer : NULL;
+}
+
+uint16_t xcmd_le_get_cursor(xcmd_line_editor_t *le) {
+    return le ? le->cursor : 0;
+}
+
+uint16_t xcmd_le_get_length(xcmd_line_editor_t *le) {
+    return le ? le->length : 0;
+}
+
+/*============================================================================
+ * Completion
+ *============================================================================*/
+
 static int le_get_word_at_cursor(xcmd_line_editor_t *le, uint16_t *word_start, uint16_t *word_end) {
     if (!le || !word_start || !word_end) return -1;
-    
+
     uint16_t cursor = le->cursor;
-    
+
     *word_end = cursor;
     while (*word_end < le->length && le->buffer[*word_end] != ' ') {
         (*word_end)++;
     }
-    
+
     *word_start = cursor;
     if (*word_start > 0 && le->buffer[*word_start - 1] == ' ') {
         return -1;
     }
-    
+
     while (*word_start > 0 && le->buffer[*word_start - 1] != ' ') {
         (*word_start)--;
     }
-    
+
     if (*word_start == *word_end) {
         return -1;
     }
-    
+
     return 0;
 }
 
-static void le_delete_word_at_cursor(xcmd_line_editor_t *le, uint16_t start, uint16_t end) {
-    if (!le || start >= end) return;
-    
+static void le_delete_range(xcmd_line_editor_t *le, uint16_t start, uint16_t end) {
     uint16_t len = le->length;
-    uint16_t count = end - start;
-    
+    uint16_t count;
+
+    if (!le || start >= end || end > len) return;
+
+    count = end - start;
     for (uint16_t i = end; i < len; i++) {
         le->buffer[start + (i - end)] = le->buffer[i];
     }
     le->buffer[start + (len - end)] = '\0';
     le->length = start + (len - end);
-    
+
     if (le->cursor > end) {
         le->cursor -= count;
     } else if (le->cursor > start) {
         le->cursor = start;
     }
-    
-    for (uint16_t i = 0; i < count; i++) {
-        le_putc(le, '\b');
-        le_putc(le, ' ');
-        le_putc(le, '\b');
-    }
 }
 
-static void le_refresh_line(xcmd_line_editor_t *le) {
+static void le_insert_cp(xcmd_line_editor_t *le, uint32_t cp) {
+    char tmp[4];
+    int n;
+    uint16_t width;
+
     if (!le) return;
-    le_write(le, le->prompt);
-    le_write(le, le->buffer);
-    for (uint16_t i = le->cursor; i < le->length; i++) {
-        le_putc(le, '\b');
-    }
-}
 
-static void le_complete(xcmd_line_editor_t *le) {
-    if (!le || !le->complete_cb) return;
-    
-    le->completion.count = 0;
-    le->completion.current = 0;
-    
-    uint16_t word_start, word_end;
-    int has_word = (le_get_word_at_cursor(le, &word_start, &word_end) == 0);
-    uint16_t complete_from = has_word ? word_start : le->cursor;
-    
-    char word[64] = {0};
-    if (has_word && word_end > word_start) {
-        size_t len = word_end - word_start;
-        if (len >= sizeof(word)) len = sizeof(word) - 1;
-        memcpy(word, le->buffer + word_start, len);
+    n = xcmd_utf8_encode(cp, tmp, sizeof(tmp));
+    if (n <= 0 || le->length + (uint16_t)n > XCMD_LE_LINE_MAX_LEN) {
+        return;
     }
-    
-    // 计算 word_id（第几个单词）
-    int word_id = 0;
-    for (uint16_t i = 0; i < complete_from; i++) {
-        if (le->buffer[i] != ' ' && (i == 0 || le->buffer[i-1] == ' ')) {
-            word_id++;
-        }
-    }
-    
-    int n = le->complete_cb(le, word, word_id,
-                            le->completion.candidates,
-                            XCMD_LE_COMPLETION_MAX_NUM);
-    if (n <= 0) return;
-    
-    le->completion.count = n;
-    
-    if (n == 1) {
-        const char *match = le->completion.candidates[0];
-        
-        if (has_word) {
-            le_delete_word_at_cursor(le, word_start, word_end);
-        }
-        
-        for (int i = 0; match[i]; i++) {
-            xcmd_le_insert_char(le, match[i]);
-        }
-    } else if (n > 1) {
-        le_write(le, "\r\n");
-        for (int i = 0; i < n; i++) {
-            le_write(le, le->completion.candidates[i]);
-            le_write(le, "  ");
-        }
-        le_write(le, "\r\n");
-        le_refresh_line(le);
-    }
-}
 
-void xcmd_le_insert_char(xcmd_line_editor_t *le, char c) {
-    if (!le || le->length >= XCMD_LE_LINE_MAX_LEN) return;
-    
+    width = (uint16_t)xcmd_utf8_width(cp);
+
     if (le->cursor == le->length) {
-        le->buffer[le->cursor] = c;
-        le->buffer[le->cursor + 1] = '\0';
-        le->length++;
-        le->cursor++;
-        
-        le_putc(le, c);
+        memcpy(&le->buffer[le->cursor], tmp, (size_t)n);
+        le->length += (uint16_t)n;
+        le->cursor = le->length;
+        le->buffer[le->length] = '\0';
+        le_write_bytes(le, tmp, (size_t)n);
     } else {
-        memmove(&le->buffer[le->cursor + 1], 
+        memmove(&le->buffer[le->cursor + n],
                 &le->buffer[le->cursor],
                 le->length - le->cursor);
-        le->buffer[le->cursor] = c;
-        le->length++;
+        memcpy(&le->buffer[le->cursor], tmp, (size_t)n);
+        le->length += (uint16_t)n;
+        le->cursor += (uint16_t)n;
         le->buffer[le->length] = '\0';
-        le->cursor++;
-        
-        if (le->term && le->term->ops && le->term->ops->insert_chars) {
-            le->term->ops->insert_chars(le->term, 1);
-            le_putc(le, c);
+
+        if (le->term && le->term->ops && le->term->ops->insert_chars && width > 0) {
+            le->term->ops->insert_chars(le->term, width);
+            le_write_bytes(le, tmp, (size_t)n);
         } else {
             xcmd_le_refresh(le);
         }
     }
 }
 
-void xcmd_le_delete_char(xcmd_line_editor_t *le) {
-    if (!le || le->cursor == 0) return;
-    
-    if (le->cursor <= le->length) {
-        memmove(&le->buffer[le->cursor - 1],
-                &le->buffer[le->cursor],
-                le->length - le->cursor + 1);
+static void le_insert_str(xcmd_line_editor_t *le, const char *s) {
+    if (!s) return;
+
+    while (*s) {
+#if XCMD_ENABLE_UTF8
+        uint32_t cp;
+        int n = xcmd_utf8_decode(s, &cp);
+        if (n > 0) {
+            le_insert_cp(le, cp);
+            s += n;
+        } else {
+            le_insert_cp(le, (uint8_t)*s);
+            s++;
+        }
+#else
+        le_insert_cp(le, (uint8_t)*s);
+        s++;
+#endif
     }
-    le->cursor--;
-    le->length--;
-    
-    if (le->term && le->term->ops && le->term->ops->delete_chars && le->term->ops->cursor_left) {
-        le->term->ops->cursor_left(le->term, 1);
-        le->term->ops->delete_chars(le->term, 1);
+}
+
+static void le_complete(xcmd_line_editor_t *le) {
+    uint16_t word_start, word_end;
+    int has_word;
+    uint16_t complete_from;
+    char word[XCMD_LE_LINE_MAX_LEN + 1] = {0};
+    int word_id = 0;
+    int n;
+
+    if (!le || !le->complete_cb) return;
+
+    le->completion.count = 0;
+    le->completion.current = 0;
+
+    has_word = (le_get_word_at_cursor(le, &word_start, &word_end) == 0);
+    complete_from = has_word ? word_start : le->cursor;
+
+    if (has_word && word_end > word_start) {
+        size_t len = word_end - word_start;
+        if (len >= sizeof(word)) len = sizeof(word) - 1;
+        memcpy(word, le->buffer + word_start, len);
+    }
+
+    for (uint16_t i = 0; i < complete_from; i++) {
+        if (le->buffer[i] != ' ' && (i == 0 || le->buffer[i - 1] == ' ')) {
+            word_id++;
+        }
+    }
+
+    n = le->complete_cb(le, word, word_id,
+                        le->completion.candidates,
+                        XCMD_LE_COMPLETION_MAX_NUM);
+    if (n <= 0) return;
+
+    le->completion.count = (uint16_t)n;
+
+    if (n == 1) {
+        const char *match = le->completion.candidates[0];
+
+        if (has_word) {
+            le_delete_range(le, word_start, word_end);
+            xcmd_le_refresh(le);
+        }
+        le_insert_str(le, match);
+        xcmd_le_refresh(le);
+    } else {
+        le_write(le, "\r\n");
+        for (int i = 0; i < n; i++) {
+            le_write(le, le->completion.candidates[i]);
+            le_write(le, "  ");
+        }
+        le_write(le, "\r\n");
+        xcmd_le_refresh(le);
+    }
+}
+
+/*============================================================================
+ * Editing
+ *============================================================================*/
+
+void xcmd_le_insert_char(xcmd_line_editor_t *le, char c) {
+    le_insert_cp(le, (uint8_t)c);
+}
+
+void xcmd_le_delete_char(xcmd_line_editor_t *le) {
+    uint16_t prev;
+    uint16_t width;
+
+    if (!le || le->cursor == 0) return;
+
+    prev = le_prev_boundary(le, le->cursor);
+    width = le_width_range(le->buffer, prev, le->cursor);
+
+    memmove(&le->buffer[prev],
+            &le->buffer[le->cursor],
+            le->length - le->cursor + 1);
+    le->length -= (le->cursor - prev);
+    le->cursor = prev;
+
+    if (width > 0 && le->term && le->term->ops &&
+        le->term->ops->cursor_left && le->term->ops->delete_chars) {
+        le->term->ops->cursor_left(le->term, width);
+        le->term->ops->delete_chars(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_delete_char_forward(xcmd_line_editor_t *le) {
+    uint16_t next;
+    uint16_t width;
+
     if (!le || le->cursor >= le->length) return;
-    
+
+    next = le_next_boundary(le, le->cursor);
+    width = le_width_range(le->buffer, le->cursor, next);
+
     memmove(&le->buffer[le->cursor],
-            &le->buffer[le->cursor + 1],
-            le->length - le->cursor);
-    le->length--;
-    le->buffer[le->length] = '\0';
-    
-    if (le->term && le->term->ops && le->term->ops->delete_chars) {
-        le->term->ops->delete_chars(le->term, 1);
+            &le->buffer[next],
+            le->length - next + 1);
+    le->length -= (next - le->cursor);
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->delete_chars) {
+        le->term->ops->delete_chars(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_cursor_left(xcmd_line_editor_t *le) {
+    uint16_t prev;
+    uint16_t width;
+
     if (!le || le->cursor == 0) return;
 
-    le->cursor--;
-    if (le->term && le->term->ops && le->term->ops->cursor_left) {
-        le->term->ops->cursor_left(le->term, 1);
+    prev = le_prev_boundary(le, le->cursor);
+    width = le_width_range(le->buffer, prev, le->cursor);
+    le->cursor = prev;
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->cursor_left) {
+        le->term->ops->cursor_left(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_cursor_right(xcmd_line_editor_t *le) {
+    uint16_t next;
+    uint16_t width;
+
     if (!le || le->cursor >= le->length) return;
-    
-    le->cursor++;
-    if (le->term && le->term->ops && le->term->ops->cursor_right) {
-        le->term->ops->cursor_right(le->term, 1);
+
+    next = le_next_boundary(le, le->cursor);
+    width = le_width_range(le->buffer, le->cursor, next);
+    le->cursor = next;
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->cursor_right) {
+        le->term->ops->cursor_right(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_cursor_home(xcmd_line_editor_t *le) {
+    uint16_t width;
+
     if (!le || le->cursor == 0) return;
 
+    width = le_width_range(le->buffer, 0, le->cursor);
     le->cursor = 0;
-    if (le->term && le->term->ops && le->term->ops->cursor_left) {
-        le->term->ops->cursor_left(le->term, le->length);
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->cursor_left) {
+        le->term->ops->cursor_left(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_cursor_end(xcmd_line_editor_t *le) {
+    uint16_t width;
+
     if (!le || le->cursor >= le->length) return;
-    uint16_t n = le->length - le->cursor;
+
+    width = le_width_range(le->buffer, le->cursor, le->length);
     le->cursor = le->length;
-    if (le->term && le->term->ops && le->term->ops->cursor_right) {
-        le->term->ops->cursor_right(le->term, n);
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->cursor_right) {
+        le->term->ops->cursor_right(le->term, width);
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_word_left(xcmd_line_editor_t *le) {
+    uint16_t pos;
+    uint16_t len;
+    uint32_t cp;
+
     if (!le || le->cursor == 0) return;
 
-    while (le->cursor > 0 && !IS_ALPHA(le->buffer[le->cursor - 1]) &&
-           !IS_NUMBER(le->buffer[le->cursor - 1])) {
-        le->cursor--;
+    pos = le->cursor;
+    while (pos > 0) {
+        pos = le_prev_boundary(le, pos);
+        cp = le_cp_at(le, pos, &len);
+        if (!le_is_word_cp(cp)) continue;
+        break;
     }
-    while (le->cursor > 0 && (IS_ALPHA(le->buffer[le->cursor - 1]) ||
-           IS_NUMBER(le->buffer[le->cursor - 1]))) {
-        le->cursor--;
+    while (pos > 0) {
+        uint16_t prev = le_prev_boundary(le, pos);
+        cp = le_cp_at(le, prev, &len);
+        if (le_is_word_cp(cp)) {
+            pos = prev;
+        } else {
+            break;
+        }
     }
 
+    le->cursor = pos;
     if (le->term && le->term->ops && le->term->ops->cursor_set) {
-        le->term->ops->cursor_set(le->term, le->cursor + le->prompt_len);
+        le->term->ops->cursor_set(le->term,
+            (uint16_t)(le->prompt_width + le_width_range(le->buffer, 0, pos)));
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_word_right(xcmd_line_editor_t *le) {
+    uint16_t pos;
+    uint16_t len;
+    uint32_t cp;
+
     if (!le || le->cursor >= le->length) return;
 
-    while (le->cursor < le->length && !IS_ALPHA(le->buffer[le->cursor]) &&
-           !IS_NUMBER(le->buffer[le->cursor])) {
-        le->cursor++;
+    pos = le->cursor;
+    while (pos < le->length) {
+        cp = le_cp_at(le, pos, &len);
+        if (le_is_word_cp(cp)) break;
+        pos = le_next_boundary(le, pos);
     }
-    while (le->cursor < le->length && (IS_ALPHA(le->buffer[le->cursor]) ||
-           IS_NUMBER(le->buffer[le->cursor]))) {
-        le->cursor++;
+    while (pos < le->length) {
+        cp = le_cp_at(le, pos, &len);
+        if (!le_is_word_cp(cp)) break;
+        pos = le_next_boundary(le, pos);
     }
 
+    le->cursor = pos;
     if (le->term && le->term->ops && le->term->ops->cursor_set) {
-        le->term->ops->cursor_set(le->term, le->cursor + le->prompt_len);
+        le->term->ops->cursor_set(le->term,
+            (uint16_t)(le->prompt_width + le_width_range(le->buffer, 0, pos)));
     } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_delete_to_start(xcmd_line_editor_t *le) {
+    uint16_t n;
+
     if (!le || le->cursor == 0) return;
-    
-    uint16_t n = le->cursor;
+
+    n = le->cursor;
     memmove(le->buffer, &le->buffer[le->cursor], le->length - le->cursor + 1);
     le->length -= n;
     le->cursor = 0;
-    
+
     xcmd_le_refresh(le);
 }
 
 void xcmd_le_delete_to_end(xcmd_line_editor_t *le) {
+    uint16_t width;
+
     if (!le || le->cursor >= le->length) return;
-    
+
+    width = le_width_range(le->buffer, le->cursor, le->length);
     le->length = le->cursor;
     le->buffer[le->length] = '\0';
-    
-    if (le->term && le->term->ops && le->term->ops->clear_to_eol) {
+
+    if (width > 0 && le->term && le->term->ops && le->term->ops->clear_to_eol) {
         le->term->ops->clear_to_eol(le->term);
-    }
-    else {
+    } else {
         xcmd_le_refresh(le);
     }
 }
 
 void xcmd_le_clear_line(xcmd_line_editor_t *le) {
     if (!le) return;
-    
+
     le->length = 0;
     le->cursor = 0;
     le->buffer[0] = '\0';
+    le->submitted = 0;
     xcmd_le_refresh(le);
 }
 
-/**
- * @brief Reset line state and output prompt
- * @param le Line editor
- * 
- * Clears: buffer, cursor, length
- * Then outputs the prompt
- */
 void xcmd_le_reset_line(xcmd_line_editor_t *le) {
     if (!le) return;
-    
+
+#if XCMD_LE_HISTORY_MAX_NUM > 0
     le->history.current = NULL;
+#endif
+    xcmd_key_decoder_init(&le->decoder);
     xcmd_le_clear_line(le);
-    
 }
 
 void xcmd_le_set_line(xcmd_line_editor_t *le, const char *str) {
     if (!le || !str) return;
-    
+
     strncpy(le->buffer, str, XCMD_LE_LINE_MAX_LEN);
     le->buffer[XCMD_LE_LINE_MAX_LEN] = '\0';
-    le->length = strlen(le->buffer);
+    le->length = (uint16_t)strlen(le->buffer);
     le->cursor = le->length;
-    
+    le->submitted = 0;
+
     xcmd_le_refresh(le);
 }
 
@@ -440,156 +579,198 @@ const char* xcmd_le_get_submitted_line(xcmd_line_editor_t *le) {
     return le->buffer;
 }
 
-static bool is_escape_end(uint8_t c) {
-    return ((c >= 'A' && c <= 'D') || 
-            (c >= 'F' && c <= 'H') ||
-            (c >= 'P' && c <= 'S') || 
-            (c == '~') ||
-            (c >= 'a' && c <= 'z'));
+int xcmd_le_is_submitted(xcmd_line_editor_t *le) {
+    return le ? le->submitted : 0;
 }
 
-const char* xcmd_le_readline(xcmd_line_editor_t *le, xcmd_io_t *in, xcmd_io_t *out, const char *prompt) {
-    if (!le) return NULL;
-    
-    le->io = out;
-    le->prompt = prompt;
-    le->prompt_len = prompt ? strlen(prompt) : 0;
-    xcmd_term_set_io(le->term, out);
-    
-    uint8_t byte;
-    if (xcmd_io_read(in, &byte, 1) <= 0) {
-        return NULL;
+/*============================================================================
+ * Key event handling
+ *============================================================================*/
+
+static int le_action_history_prev(xcmd_line_editor_t *le) {
+#if XCMD_LE_HISTORY_MAX_NUM > 0
+    const char *line = xcmd_le_history_prev(le);
+    if (line) {
+        xcmd_le_set_line(le, line);
     }
-    
-    switch (le->escape_state) {
-    case ESC_STATE_IDLE:
-        if (byte == XCMD_KEY_ESC[0]) {
-            le->escape_buf[0] = byte;
-            le->escape_len = 1;
-            le->escape_state = ESC_STATE_ESC;
-            return NULL;
+#else
+    (void)le;
+#endif
+    return 0;
+}
+
+static int le_action_history_next(xcmd_line_editor_t *le) {
+#if XCMD_LE_HISTORY_MAX_NUM > 0
+    const char *line = xcmd_le_history_next(le);
+    if (line) {
+        xcmd_le_set_line(le, line);
+    } else {
+        xcmd_le_clear_line(le);
+    }
+#else
+    (void)le;
+#endif
+    return 0;
+}
+
+int xcmd_le_feed(xcmd_line_editor_t *le, const xcmd_key_event_t *evt) {
+    xcmd_edit_action_t action;
+
+    if (!le || !evt) return -1;
+
+    action = xcmd_keymap_lookup(evt);
+    switch (action) {
+    case XCMD_ACT_INSERT:
+        if (evt->code == XCMD_KEY_CHAR) {
+            le_insert_cp(le, evt->ch);
         }
         break;
-        
-    case ESC_STATE_ESC:
-        le->escape_buf[le->escape_len++] = byte;
-        if (byte == '[') {
-            le->escape_state = ESC_STATE_BRACKET;
-            return NULL;
-        }
-        le->escape_len = 0;
-        le->escape_state = ESC_STATE_IDLE;
-        return NULL;
-        
-    case ESC_STATE_BRACKET:
-        le->escape_buf[le->escape_len++] = byte;
-        if (is_escape_end(byte)) {
-            le->escape_buf[le->escape_len] = '\0';
-            le->escape_state = ESC_STATE_END;
-            
-            for (int i = 0; i < ESC_TABLE_SIZE; i++) {
-                if (memcmp(le->escape_buf, escape_table[i].seq, escape_table[i].len) == 0 &&
-                    le->escape_buf[escape_table[i].len] == '\0') {
-                    escape_table[i].handler(le);
-                    break;
-                }
-            }
-            
-            le->escape_state = ESC_STATE_IDLE;
-            le->escape_len = 0;
-            return NULL;
-        }
-        if (le->escape_len >= XCMD_LE_ESCAPE_BUF_LEN - 1) {
-            le->escape_state = ESC_STATE_IDLE;
-            le->escape_len = 0;
-        }
-        return NULL;
-        
-    default:
-        le->escape_state = ESC_STATE_IDLE;
-        le->escape_len = 0;
+    case XCMD_ACT_DELETE_PREV:
+        xcmd_le_delete_char(le);
         break;
-    }
-    
-    if (byte == '\r' || byte == '\n') {
-        le_putc(le, '\r');
-        le_putc(le, '\n');
+    case XCMD_ACT_DELETE_NEXT:
+        xcmd_le_delete_char_forward(le);
+        break;
+    case XCMD_ACT_LEFT:
+        xcmd_le_cursor_left(le);
+        break;
+    case XCMD_ACT_RIGHT:
+        xcmd_le_cursor_right(le);
+        break;
+    case XCMD_ACT_WORD_LEFT:
+        xcmd_le_word_left(le);
+        break;
+    case XCMD_ACT_WORD_RIGHT:
+        xcmd_le_word_right(le);
+        break;
+    case XCMD_ACT_HOME:
+        xcmd_le_cursor_home(le);
+        break;
+    case XCMD_ACT_END:
+        xcmd_le_cursor_end(le);
+        break;
+    case XCMD_ACT_DELETE_TO_START:
+        xcmd_le_delete_to_start(le);
+        break;
+    case XCMD_ACT_DELETE_TO_END:
+        xcmd_le_delete_to_end(le);
+        break;
+    case XCMD_ACT_HISTORY_PREV:
+        le_action_history_prev(le);
+        break;
+    case XCMD_ACT_HISTORY_NEXT:
+        le_action_history_next(le);
+        break;
+    case XCMD_ACT_COMPLETE:
+        le_complete(le);
+        break;
+    case XCMD_ACT_SUBMIT:
         if (le->length > 0) {
 #if XCMD_LE_HISTORY_MAX_NUM > 0
             xcmd_le_history_append(le, le->buffer);
 #endif
-            const char *line = le->buffer;
-            return line;
+            le_putc(le, '\r');
+            le_putc(le, '\n');
+            le->submitted = 1;
+        } else {
+            le_putc(le, '\r');
+            le_putc(le, '\n');
+            xcmd_le_refresh(le);
         }
+        break;
+    case XCMD_ACT_CANCEL:
+        xcmd_le_key_ctrl_c(le, NULL);
+        break;
+    case XCMD_ACT_REDRAW:
         xcmd_le_refresh(le);
+        break;
+    default:
+        break;
+    }
+
+    return 0;
+}
+
+const char* xcmd_le_readline(xcmd_line_editor_t *le, xcmd_io_t *in, xcmd_io_t *out, const char *prompt) {
+    uint8_t byte;
+    xcmd_key_event_t evt;
+
+    if (!le) return NULL;
+
+    le->io = out;
+    if (le->prompt != prompt) {
+        xcmd_le_set_prompt(le, prompt);
+    }
+    xcmd_term_set_io(le->term, out);
+
+    if (!le->prompt_drawn) {
+        xcmd_le_refresh(le);
+    }
+
+    if (xcmd_io_read(in, &byte, 1) <= 0) {
         return NULL;
     }
-    
-    for (int i = 0; i < BYTE_TABLE_SIZE; i++) {
-        if (byte == byte_table[i].byte) {
-            byte_table[i].handler(le);
-            return NULL;
+
+    if (xcmd_key_decode(&le->decoder, byte, &evt) > 0) {
+        xcmd_le_feed(le, &evt);
+        if (le->submitted) {
+            le->submitted = 0;
+            return le->buffer;
         }
     }
-    
-    if (byte == '\t') {
-        le_complete(le);
-        return NULL;
-    }
-    
-    if (IS_PRINT(byte)) {
-        xcmd_le_insert_char(le, (char)byte);
-    }
-    
+
     return NULL;
 }
+
+/*============================================================================
+ * History
+ *============================================================================*/
 
 #if XCMD_LE_HISTORY_MAX_NUM > 0
 void xcmd_le_history_append(xcmd_line_editor_t *le, const char *line) {
     if (!le || !line || line[0] == '\0') return;
-    
+
     xcmd_le_history_t *h = &le->history;
-    
-    /* 连续重复命令去重 */
+
     if (h->count > 0 &&
         strncmp(h->pool[h->count - 1].line, line, XCMD_LE_LINE_MAX_LEN) == 0) {
         h->current = NULL;
         return;
     }
-    
+
     if (h->count < XCMD_LE_HISTORY_MAX_NUM) {
         strncpy(h->pool[h->count].line, line, XCMD_LE_LINE_MAX_LEN);
         h->pool[h->count].line[XCMD_LE_LINE_MAX_LEN] = '\0';
         h->count++;
     } else {
-        memmove(h->pool[0].line, h->pool[1].line, 
+        memmove(h->pool[0].line, h->pool[1].line,
                 (XCMD_LE_HISTORY_MAX_NUM - 1) * sizeof(xcmd_le_history_entry_t));
         strncpy(h->pool[XCMD_LE_HISTORY_MAX_NUM - 1].line, line, XCMD_LE_LINE_MAX_LEN);
         h->pool[XCMD_LE_HISTORY_MAX_NUM - 1].line[XCMD_LE_LINE_MAX_LEN] = '\0';
     }
-    
+
     h->current = NULL;
 }
 
 const char* xcmd_le_history_prev(xcmd_line_editor_t *le) {
     if (!le || le->history.count == 0) return NULL;
-    
+
     xcmd_le_history_t *h = &le->history;
-    
+
     if (h->current == NULL) {
         h->current = &h->pool[h->count - 1];
     } else if (h->current > h->pool) {
         h->current--;
     }
-    
+
     return h->current ? h->current->line : NULL;
 }
 
 const char* xcmd_le_history_next(xcmd_line_editor_t *le) {
     if (!le || le->history.count == 0) return NULL;
-    
+
     xcmd_le_history_t *h = &le->history;
-    
+
     if (h->current == NULL) {
         return NULL;
     } else if (h->current < &h->pool[h->count - 1]) {
@@ -603,9 +784,9 @@ const char* xcmd_le_history_next(xcmd_line_editor_t *le) {
 
 const char* xcmd_le_history_current(xcmd_line_editor_t *le) {
     if (!le || le->history.count == 0) return NULL;
-    
+
     xcmd_le_history_t *h = &le->history;
-    
+
     return h->current ? h->current->line : NULL;
 }
 
@@ -621,26 +802,21 @@ uint16_t xcmd_le_history_count(xcmd_line_editor_t *le) {
 
 int xcmd_le_key_up(xcmd_line_editor_t *le, const char *key) {
     (void)key;
-    const char *line = xcmd_le_history_prev(le);
-    if (line) {
-        xcmd_le_set_line(le, line);
-    }
-    return 0;
+    return le_action_history_prev(le);
 }
 
 int xcmd_le_key_down(xcmd_line_editor_t *le, const char *key) {
     (void)key;
-    const char *line = xcmd_le_history_next(le);
-    if (line) {
-        xcmd_le_set_line(le, line);
-    } else {
-        xcmd_le_clear_line(le);
-    }
-    return 0;
+    return le_action_history_next(le);
 }
 #endif
 
+/*============================================================================
+ * Legacy key handler entry points
+ *============================================================================*/
+
 int xcmd_le_key_enter(xcmd_line_editor_t *le, const char *key) {
+    (void)le;
     (void)key;
     return 0;
 }
@@ -707,29 +883,31 @@ int xcmd_le_key_ctrl_k(xcmd_line_editor_t *le, const char *key) {
 
 int xcmd_le_key_ctrl_l(xcmd_line_editor_t *le, const char *key) {
     (void)key;
-    xcmd_le_clear_line(le);
+    xcmd_le_refresh(le);
     return 0;
 }
 
 int xcmd_le_key_ctrl_c(xcmd_line_editor_t *le, const char *key) {
     (void)key;
+
     le->length = 0;
     le->cursor = 0;
     le->buffer[0] = '\0';
+    le->submitted = 0;
     le_write(le, "^C\r\n");
     xcmd_le_refresh(le);
     return 0;
 }
 
 const char* xcmd_le_get_word(xcmd_line_editor_t *le, int word_id) {
-    static char result[64] = {0};
+    static char result[XCMD_LE_LINE_MAX_LEN + 1] = {0};
     result[0] = '\0';
-    
+
     if (!le || word_id < 0) return result;
-    
+
     int current_id = 0;
     uint16_t i = 0;
-    
+
     while (i < le->length && current_id < word_id) {
         while (i < le->length && le->buffer[i] == ' ') i++;
         if (i >= le->length) break;
@@ -737,17 +915,17 @@ const char* xcmd_le_get_word(xcmd_line_editor_t *le, int word_id) {
         if (current_id == word_id) break;
         while (i < le->length && le->buffer[i] != ' ') i++;
     }
-    
+
     if (current_id != word_id) return result;
-    
+
     uint16_t start = i;
     while (i < le->length && le->buffer[i] != ' ') i++;
     uint16_t end = i;
-    
+
     size_t len = end - start;
     if (len >= sizeof(result)) len = sizeof(result) - 1;
     memcpy(result, le->buffer + start, len);
     result[len] = '\0';
-    
+
     return result;
 }
