@@ -93,7 +93,7 @@ check-symbols: core
 	python3 scripts/check_symbols.py
 
 check-layering:
-	./scripts/check_layering.sh
+	sh scripts/check_layering.sh
 
 arm-core:
 	$(ARM_CC) -fsyntax-only -Os -mcpu=cortex-m3 -mthumb -Wall -Wextra -Iinc $(CORE_SRC)
