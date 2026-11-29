@@ -29,7 +29,7 @@ extern   "C" {
 #  endif
 #endif
 
-#define VERSION "2.0.0-rc1"
+#define VERSION "2.0.0-rc2"
 
 #ifndef XCMD_LINE_MAX_LENGTH
 #define XCMD_LINE_MAX_LENGTH    (64)

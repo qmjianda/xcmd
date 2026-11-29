@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.0.0-rc2（2026-11）
+
+### 工程
+
+- ARM32/ARM64 QEMU user-mode 测试：`make qemu-test`，CI 增加 `qemu` job
+- GitHub Actions 启用并跑绿：host / ARM 交叉 / QEMU 三组
+- Linux 构建兼容新工具链：`termio.h` → `termios.h`
+- 修复 CI 脚本可执行位、layering 检查
+- 新增 `doc/release-2.0.0-rc2.md`
+
+### 修复
+
+- 本轮无核心行为变更；rc1 的架构与 VFS 修复保持不变
+
+---
+
 ## 2.0.0-rc1（2026-11）
 
 ### 架构
@@ -36,7 +52,6 @@
 
 - 根 `Makefile`：`test` / `sanitize` / `check-symbols` / `check-layering` / `min-size` / `arm-core` / `size`
 - host 测试 + ASan/UBSan + VFS completion/rm 测试
-- ARM32/ARM64 QEMU user-mode 测试（`make qemu-test`）
 - GitHub Actions：host + ARM 交叉编译
 - 公共符号检查（112 个公共函数）
 - Linux core-only / full 两个示例

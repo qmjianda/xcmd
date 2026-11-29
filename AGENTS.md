@@ -4,7 +4,7 @@
 
 xcmd is a lightweight embedded command-line tool for microcontrollers (MCUs). It provides a small shell with history, line editing, autocomplete, and optional VFS support.
 
-Current branch: `dev` (2.0.0-rc1). The old 1.x API (`xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD`) has been removed. Do not reintroduce it.
+Current branch: `dev` (2.0.0-rc2). The old 1.x API (`xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD`) has been removed. Do not reintroduce it.
 
 ## Architecture
 

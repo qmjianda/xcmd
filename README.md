@@ -2,7 +2,7 @@
 
 xcmd 是面向单片机（MCU）的轻量命令行工具：**零动态分配、两个回调即可移植、显式命令注册、类 Linux 行编辑**，VFS 作为可选扩展。
 
-> **当前分支状态（2.0.0-rc1）**
+> **当前分支状态（2.0.0-rc2）**
 > 1.x 的 `xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD` 已删除。
 > 当前可用：UTF-8 行编辑（中文输入/删除/左右/Home/End/历史）、Tab 补全、显式命令注册、可选 VFS。
 > VFS 仍是实验性扩展；核心不依赖它。
@@ -225,8 +225,8 @@ MCU 上的实际数字取决于编译器、libc 格式化实现和 FatFS 配置�
 ## 文档
 
 - [`doc/migration-1.x-to-2.0.md`](doc/migration-1.x-to-2.0.md) - 1.x → 2.0 迁移说明
-- [`CHANGELOG.md`](CHANGELOG.md) - 2.0.0-rc1 变更记录
-- [`doc/release-2.0.0-rc1.md`](doc/release-2.0.0-rc1.md) - 发布清单与 Issue/PR 回复草稿
+- [`CHANGELOG.md`](CHANGELOG.md) - 2.0.0-rc2 变更记录
+- [`doc/release-2.0.0-rc2.md`](doc/release-2.0.0-rc2.md) - 发布清单与 Issue/PR 回复草稿
 - [`doc/architecture-model.md`](doc/architecture-model.md) - 五边界架构、接口草图、profile、删除测试
 - [`doc/iteration-review-2026-11.md`](doc/iteration-review-2026-11.md) - 现状复核与 MVP 迭代计划
 - [`doc/iteration-plan.md`](doc/iteration-plan.md) - 原始 2.0 迭代方案

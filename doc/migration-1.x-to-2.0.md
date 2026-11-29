@@ -1,6 +1,6 @@
 # xcmd 1.x → 2.0 迁移说明
 
-> 适用版本：`2.0.0-rc1`
+> 适用版本：`2.0.0-rc2`
 > 2.0 是破坏性版本：旧的 `xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD` 已删除。
 
 ---
@@ -157,7 +157,7 @@ xcmd_vfs_register_cmds(&shell);   /* 注册命令 + redirect hook */
 
 ---
 
-## 7. 已知限制（2.0.0-rc1）
+## 7. 已知限制（2.0.0-rc2）
 
 - 单会话主循环；`g_current_session` 仍是全局。
 - 无 Telnet、权限、变量、命令树、日志安全打印（2.1 候选）。
@@ -177,4 +177,4 @@ make min-size
 make arm-core
 ```
 
-版本：`2.0.0-rc1`。
+版本：`2.0.0-rc2`。
