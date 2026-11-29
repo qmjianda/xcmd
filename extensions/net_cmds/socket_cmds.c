@@ -1,5 +1,7 @@
 #include "socket_cmds.h"
-#include "xcmd.h"
+#include "xcmd_cmd.h"
+#include "xcmd_session.h"
+#include "xcmd_define.h"
 #include <stdlib.h>
 #include "xcmd_platform.h"
 
@@ -25,7 +27,7 @@ static int xcmd_udp_client(int argc ,char**argv)
         int udp = socket(AF_INET, SOCK_DGRAM, 0);
         if(udp<0)
         {
-            xcmd_print("Open socket error!!\r\n");
+            xcmd_session_print_current("Open socket error!!\r\n");
             return -1;
         }
         char* ip = argv[1];
@@ -34,7 +36,7 @@ static int xcmd_udp_client(int argc ,char**argv)
         uint16_t len = strlen(data);
         if(x_inet_send_to(udp, ip, port, data, len) < 0)
         {
-            xcmd_print("Send msg error\r\n");
+            xcmd_session_print_current("Send msg error\r\n");
             close(udp);
             return -1;
         }
@@ -42,7 +44,7 @@ static int xcmd_udp_client(int argc ,char**argv)
     }
     else
     {
-        xcmd_print("Usage: udp_client ip port msg");
+        xcmd_session_print_current("Usage: udp_client ip port msg");
     }
     return 0;
 }
@@ -70,11 +72,11 @@ static int xcmd_udp_service(int argc, char** argv)
     int udp = socket(AF_INET, SOCK_DGRAM, 0);
     if(udp<0)
     {
-        xcmd_print("Open socket error!!\r\n");
+        xcmd_session_print_current("Open socket error!!\r\n");
     }
     if(bind(udp, (struct sockaddr*)&addrin, sizeof(addrin)) < 0)
     {
-        xcmd_print("Bind error\r\n");
+        xcmd_session_print_current("Bind error\r\n");
         close(udp);
         return -1;
     }
@@ -87,24 +89,19 @@ static int xcmd_udp_service(int argc, char** argv)
     if(rcv_len>0)
     {   
         rcv_buf[rcv_len] = '\0';
-        xcmd_print("rcv from \"ip=%s port=%d\" msg:\r\n", inet_ntoa(client_addr.sin_addr),  ntohs(client_addr.sin_port));
-        xcmd_print(rcv_buf);
+        xcmd_session_print_current("rcv from \"ip=%s port=%d\" msg:\r\n", inet_ntoa(client_addr.sin_addr),  ntohs(client_addr.sin_port));
+        xcmd_session_print_current(rcv_buf);
     }
     close(udp);
     return 0;
 }
 
-XCMD_EXPORT_CMD(udp_client, xcmd_udp_client, "Usage: udp_client ip port msg")
-XCMD_EXPORT_CMD(udp_service, xcmd_udp_service, "Usage: udp_service [ip] [port:default(8080)]")
-static xcmd_t cmds[] = 
-{
-#ifndef ENABLE_XCMD_EXPORT
+static const xcmd_cmd_t cmds[] = {
     {"udp_client", xcmd_udp_client, "Usage: udp_client ip port msg", NULL},
     {"udp_service", xcmd_udp_service, "Usage: udp_service [ip] [port:default(8080)]", NULL},
-#endif
 };
 
 void socket_cmds_init(void)
 {
-    xcmd_cmd_register(cmds, sizeof(cmds)/sizeof(xcmd_t));
+    xcmd_cmd_register(cmds, sizeof(cmds)/sizeof(xcmd_cmd_t));
 }

@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Host tests
+        run: make test
+
+      - name: Public symbols
+        run: make check-symbols
+
+      - name: Layering
+        run: make check-layering
+
+      - name: ASan/UBSan tests
+        run: make sanitize
+
+      - name: Minimal example
+        run: make example-minimal
+
+      - name: Linux core-only example
+        run: make example-linux-min
+
+      - name: Linux full example
+        run: make example-linux
+
+      - name: Size report
+        run: make size
+
+      - name: Min profile size
+        run: make min-size
+
+  arm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Cross-compile core
+        run: make arm-core
+
+  qemu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross toolchains and QEMU user
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabi gcc-aarch64-linux-gnu qemu-user
+
+      - name: ARM32/ARM64 QEMU tests
+        run: make qemu-test

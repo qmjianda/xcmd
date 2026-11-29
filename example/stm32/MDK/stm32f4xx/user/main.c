@@ -1,3 +1,5 @@
+#define XCMD_CONFG_FILE "xcmd_confg.h"
+
 #include "include.h"
 #include <string.h>
 #include "stm32f4xx.h"
@@ -24,17 +26,21 @@ int cmd_put_char(uint8_t ch)
     return uartWrChar(DENUG_UART, ch);
 }
 
+static xcmd_session_t session;
+
 int main(void)
 {
     sysInit();
-    
-    xcmd_init(cmd_get_char, cmd_put_char);
+
+    if (xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+                                 xcmd_term_get_ansi_ops()) != 0) {
+        return -1;
+    }
+
     test_cmd_init();
-    test_keys_init();
-    
+
     while(1)
     {
-        xcmd_task();
+        xcmd_session_task(&session);
     }
 }
-

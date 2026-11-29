@@ -45,13 +45,22 @@ COMMON_FILES += $(STD_PERIPH_SRC)/stm32f10x_rtc.c
 COMMON_FILES += $(STD_PERIPH_SRC)/stm32f10x_dac.c
 COMMON_FILES += $(STD_PERIPH_SRC)/misc.c
 #xcmd file
-COMMON_FILES += $(SRC)/../../../src/xcmd.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_io.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_ext.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_parser.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_session.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_key.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_keymap.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_utf8.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_line_editor.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_term.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_term_ansi.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_term_dumb.c
+COMMON_FILES += $(SRC)/../../../src/xcmd_cmd.c
 COMMON_FILES += $(SRC)/../../../src/xcmd_default_cmds.c
-COMMON_FILES += $(SRC)/../../../src/xcmd_default_keys.c
 COMMON_FILES += $(SRC)/../../../extensions/ex_cmds/ex_cmds.c
-COMMON_FILES += $(SRC)/../../../extensions/ex_keys/ex_keys.c
 COMMON_FILES += $(SRC)/../../../extensions/test/test.c
-XCMD_INC = -I$(SRC)/../../../extensions/ex_cmds/ -I$(SRC)/../../../extensions/ex_keys/ -I$(SRC)/../../../extensions/test -I$(SRC)/../../../inc/
+XCMD_INC = -I$(SRC)/../../../extensions/ex_cmds/ -I$(SRC)/../../../extensions/test -I$(SRC)/../../../inc/
 
 # List all demos
 DEMOS =  main

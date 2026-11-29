@@ -1,19 +1,21 @@
 /*
  * @Author: your name
  * @Date: 2021-09-22 22:54:42
- * @LastEditTime: 2021-09-22 22:54:42
- * @LastEditors: your name
- * @Description: In User Settings Edit
- * @FilePath: /xcmd/example/arduino/arduino.ino
+ * @Description: Arduino port using the two-callback API
  */
 #include <Arduino.h>
+
+/* xcmd_confg.h is auto-detected by GCC (__has_include). For older
+ * toolchains, add -DXCMD_CONFG_FILE='"xcmd_confg.h"' globally. */
 #include "xcmd.h"
+
+static xcmd_session_t session;
 
 int cmd_get_char(uint8_t *ch)
 {
-    if(Serial.available())
+    if (Serial.available())
     {
-        *ch =  Serial.read();
+        *ch = Serial.read();
         return 1;
     }
     else
@@ -30,10 +32,10 @@ int cmd_put_char(uint8_t ch)
 
 void setup() {
     Serial.begin(115200);
-    xcmd_init(cmd_get_char, cmd_put_char);
+    xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+                             xcmd_term_get_ansi_ops());
 }
 
 void loop() {
-    
-    xcmd_task();
+    xcmd_session_task(&session);
 }

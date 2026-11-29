@@ -1,0 +1,12 @@
+{
+  "active_plan": null,
+  "started_at": "2026-04-13T04:14:50.024Z",
+  "session_ids": [
+    "ses_27e4a4ff3ffePqyE4aex24PbpL"
+  ],
+  "session_origins": {
+    "ses_27e4a4ff3ffePqyE4aex24PbpL": "direct"
+  },
+  "plan_name": "archived: complete-event-migration",
+  "agent": "atlas"
+}
