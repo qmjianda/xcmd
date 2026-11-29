@@ -194,6 +194,7 @@ doc/                迭代计划、复核报告、架构模型
 | Linux 核心-only shell | `make example-linux-min` |
 | Linux 完整示例（VFS） | `make example-linux` |
 | ARM 交叉编译检查 | `make arm-core` |
+| ARM32/64 QEMU 测试 | `make qemu-test` |
 | 体积报告 | `make size` |
 | 清理 | `make clean` |
 

@@ -10,6 +10,7 @@
 - [ ] `make example-linux`
 - [ ] `make min-size`
 - [ ] `make arm-core`（或 CI ARM job 绿）
+- [ ] `make qemu-test`（ARM32/ARM64 user-mode）
 - [ ] `VERSION` = `2.0.0-rc1`
 - [ ] README / CHANGELOG / migration 文档同步
 - [ ] `git status` 干净

@@ -143,6 +143,7 @@ make min-size          # linked "core only" profile size (no editor/UTF-8)
 make example-linux-min # core-only interactive Linux shell (no VFS)
 make example-linux     # build the full Linux example with VFS
 make arm-core          # syntax-check core with arm-none-eabi-gcc
+make qemu-test         # ARM32/ARM64 user-mode tests under qemu-arm/qemu-aarch64
 make size              # host object size report
 ```
 

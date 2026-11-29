@@ -27,7 +27,7 @@ VFS_TEST_SRC = extensions/vfs/xcmd_vfs.c extensions/vfs/xcmd_vfs_cmds.c \
 
 SANITIZE_CFLAGS = -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer
 
-.PHONY: all core test sanitize check-symbols check-layering arm-core min min-size example-minimal example-linux example-linux-min size clean
+.PHONY: all core test sanitize check-symbols check-layering arm-core qemu-test min min-size example-minimal example-linux example-linux-min size clean
 
 all: test example-minimal
 
@@ -97,6 +97,9 @@ check-layering:
 
 arm-core:
 	$(ARM_CC) -fsyntax-only -Os -mcpu=cortex-m3 -mthumb -Wall -Wextra -Iinc $(CORE_SRC)
+
+qemu-test:
+	sh scripts/qemu_test.sh
 
 min: $(MIN_BIN)
 

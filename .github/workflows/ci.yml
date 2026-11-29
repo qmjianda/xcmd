@@ -50,3 +50,16 @@ jobs:
 
       - name: Cross-compile core
         run: make arm-core
+
+  qemu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cross toolchains and QEMU user
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-linux-gnueabi gcc-aarch64-linux-gnu qemu-user
+
+      - name: ARM32/ARM64 QEMU tests
+        run: make qemu-test

@@ -36,6 +36,7 @@
 
 - 根 `Makefile`：`test` / `sanitize` / `check-symbols` / `check-layering` / `min-size` / `arm-core` / `size`
 - host 测试 + ASan/UBSan + VFS completion/rm 测试
+- ARM32/ARM64 QEMU user-mode 测试（`make qemu-test`）
 - GitHub Actions：host + ARM 交叉编译
 - 公共符号检查（112 个公共函数）
 - Linux core-only / full 两个示例
