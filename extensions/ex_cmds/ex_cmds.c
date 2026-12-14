@@ -26,7 +26,7 @@ static int cmd_run(int argc, char* argv[])
 }
 
 static const xcmd_cmd_t cmds[] = {
-    {"run", cmd_run, HELP_RUN, NULL},
+    {"run", cmd_run, HELP_RUN, NULL, NULL},
 };
 
 void ex_cmds_init(void)

@@ -2,14 +2,11 @@
 
 #include <stdio.h>
 #include <stdint.h>
-#include <stdlib.h>
-#include "xcmd_cmd.h"
-#include "xcmd_io.h"
-#include "xcmd_session.h"
-#include "xcmd_define.h"
+
+#include "xcmd.h"
 #include "test.h"
 
-int cmd_get_char(uint8_t *ch)
+static int port_get_char(uint8_t *ch)
 {
     int c = getc(stdin);
     if (c == EOF) {
@@ -19,24 +16,29 @@ int cmd_get_char(uint8_t *ch)
     return 1;
 }
 
-int cmd_put_char(uint8_t ch)
+static int port_put_char(uint8_t ch)
 {
-    putchar(ch);
-    return 1;
+    return putchar(ch) == EOF ? -1 : 1;
 }
 
 static xcmd_session_t session;
 
 void app_main(void)
 {
-    if (xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+    /* ESP-IDF UART VFS is non-blocking, but stdio is buffered by default.
+     * Disable buffering so the line editor sees one byte at a time. */
+    setvbuf(stdin, NULL, _IONBF, 0);
+    setvbuf(stdout, NULL, _IONBF, 0);
+
+    if (xcmd_session_init_simple(&session, port_get_char, port_put_char,
                                  xcmd_term_get_ansi_ops()) != 0) {
         return;
     }
 
     test_cmd_init();
+    xcmd_session_exec(&session, "logo");
 
-    while (1)
+    for (;;)
     {
         xcmd_session_task(&session);
     }

@@ -6,8 +6,6 @@ build-*/
 *Listings/
 *OBJ/
 
-example/stm32/qemu/qemu_stm32
-
 #file
 xcmder
 *.map
@@ -18,5 +16,6 @@ xcmder
 *.uvoptx
 *.uvguix*
 *fatfs.img
-example/stm32/qemu/DAC_OUT_PUT1.txt
-example/stm32/qemu/DAC_OUT_PUT2.txt
+#python
+__pycache__/
+*.pyc

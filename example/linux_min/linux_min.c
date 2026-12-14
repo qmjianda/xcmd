@@ -2,6 +2,7 @@
  * Core-only Linux shell: no VFS, no FatFS, no extensions.
  * This is the smallest interactive xcmd build with line editing.
  */
+#include <errno.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,15 +39,21 @@ static int port_get_char(uint8_t *ch)
 {
     uint8_t c;
 
-    if (read(0, &c, 1) <= 0) return 0;
-    *ch = c;
-    return 1;
+    for (;;) {
+        ssize_t n = read(STDIN_FILENO, &c, 1);
+        if (n == 1) {
+            *ch = c;
+            return 1;
+        }
+        if (n == 0) return -1; /* EOF */
+        if (errno == EINTR) continue;
+        return (errno == EAGAIN || errno == EWOULDBLOCK) ? 0 : -1;
+    }
 }
 
 static int port_put_char(uint8_t ch)
 {
-    putchar(ch);
-    fflush(stdout);
+    if (putchar(ch) == EOF || fflush(stdout) == EOF) return -1;
     return 1;
 }
 

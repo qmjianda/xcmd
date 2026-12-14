@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -65,21 +66,31 @@ int linux_get_char(uint8_t *ch)
 {
     uint8_t c;
 
-    if (read(0, &c, 1) <= 0) {
-        return 0;
+    for (;;) {
+        ssize_t n = read(STDIN_FILENO, &c, 1);
+        if (n == 1) {
+            *ch = c;
+            return 1;
+        }
+        if (n == 0) {
+            return -1; /* EOF: let xcmd stop instead of spinning. */
+        }
+        if (errno == EINTR) {
+            continue;
+        }
+        return (errno == EAGAIN || errno == EWOULDBLOCK) ? 0 : -1;
     }
-    *ch = c;
-    return 1;
 }
 
 int linux_put_char(uint8_t ch)
 {
-    putchar(ch);
-    fflush(stdout);
+    if (putchar(ch) == EOF || fflush(stdout) == EOF) {
+        return -1;
+    }
     return 1;
 }
 
-xcmd_session_t session;
+static xcmd_session_t session;
 
 int main(void)
 {

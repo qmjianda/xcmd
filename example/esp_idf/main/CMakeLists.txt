@@ -17,3 +17,7 @@ idf_component_register(
     INCLUDE_DIRS "."
                  "../../../inc/"
                  "../../../extensions/test/")
+
+# All core translation units must see the same xcmd_confg.h.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    XCMD_CONFG_FILE="xcmd_confg.h")

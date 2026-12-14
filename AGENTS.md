@@ -4,7 +4,7 @@
 
 xcmd is a lightweight embedded command-line tool for microcontrollers (MCUs). It provides a small shell with history, line editing, autocomplete, and optional VFS support.
 
-Current branch: `dev` (2.0.0-rc2). The old 1.x API (`xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD`) has been removed. Do not reintroduce it.
+Current branch: `master` (2.0.0-rc2). The old 1.x API (`xcmd_init` / `xcmd_task` / `xcmd_key_register` / `XCMD_EXPORT_CMD`) has been removed. Do not reintroduce it.
 
 ## Architecture
 
@@ -153,15 +153,18 @@ For sanitizers:
 make sanitize
 ```
 
-Platform builds:
+Platform examples are organized by **software stack**, not by MCU model. They are
+minimal adapters; vendor SDKs/BSPs are not vendored into this repository.
 
-| Platform | Directory | Command |
+| Stack | Directory | Command |
 |----------|-----------|---------|
-| Linux | `example/linux/` | `make` |
-| ESP-IDF | `example/esp_idf/` | `idf.py build` |
-| STM32 QEMU | `example/stm32/qemu/` | `make` then `make main_QEMURUN_PTY` |
+| Linux / POSIX | `example/linux/` | `make` |
 | Arduino | `example/arduino/` | `python3 init.py` then Arduino IDE |
-| STM32 MDK | `example/stm32/MDK/` | Open in Keil IDE |
+| ESP-IDF | `example/esp_idf/` | `idf.py build` |
+| STM32 SPL | `example/stm32/` | copy `spl_port.c` into your SPL project |
+| STM32 HAL | `example/stm32/` | copy `hal_port.c` into your CubeMX project |
+| FreeRTOS | `example/freertos/` | copy `port.c`; UART ISR feeds a queue |
+| RT-Thread | `example/rt-thread/` | copy `port.c`; use `rt_device_read/write` |
 
 ## Important Notes
 
@@ -173,4 +176,5 @@ Platform builds:
 - Prompt/echo use `term_io` (interactive terminal); command output uses `stdout_io`, which may be redirected.
 - Stale plans under `.sisyphus/` are not authoritative; use `doc/architecture-model.md` and `doc/iteration-review-2026-11.md`.
 - CI covers `make test`, `make sanitize`, `make example-minimal`, `make example-linux`, and `make size` (see `.github/workflows/ci.yml`).
+- Optional runtime checks: `make verify-esp-idf` / `make verify-arduino` / `make verify-freertos` / `make verify-rt-thread` / `make verify-all`; see `doc/example-verification.md`. These need external SDKs and are not part of the default CI.
 - A "public symbols defined" check is still needed; several APIs were previously declared but not implemented.

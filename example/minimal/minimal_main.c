@@ -16,7 +16,7 @@ static int port_get_char(uint8_t *ch)
 {
     int c = getchar();
     if (c == EOF) {
-        return 0;
+        return -1; /* EOF is an error, not "no data". */
     }
     *ch = (uint8_t)c;
     return 1;
@@ -24,8 +24,7 @@ static int port_get_char(uint8_t *ch)
 
 static int port_put_char(uint8_t ch)
 {
-    putchar(ch);
-    return 1;
+    return putchar(ch) == EOF ? -1 : 1;
 }
 
 int main(void)

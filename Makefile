@@ -27,7 +27,7 @@ VFS_TEST_SRC = extensions/vfs/xcmd_vfs.c extensions/vfs/xcmd_vfs_cmds.c \
 
 SANITIZE_CFLAGS = -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-omit-frame-pointer
 
-.PHONY: all core test sanitize check-symbols check-layering arm-core qemu-test min min-size example-minimal example-linux example-linux-min size clean
+.PHONY: all core test sanitize check-symbols check-layering arm-core qemu-test min min-size example-minimal example-linux example-linux-min size clean verify-esp-idf verify-arduino verify-freertos verify-rt-thread verify-examples verify-all
 
 all: test example-minimal
 
@@ -120,6 +120,25 @@ size:
 	rm -rf build-size
 	$(MAKE) BUILD_DIR=build-size CFLAGS="-Os -Wall -Wextra" core
 	size build-size/core/*.o
+
+# Runtime checks for the example adapters (optional, needs external SDKs).
+# See doc/example-verification.md and scripts/requirements-verify.txt.
+verify-esp-idf:
+	python3 scripts/verify_examples.py esp-idf
+
+verify-arduino:
+	python3 scripts/verify_examples.py arduino
+
+verify-freertos:
+	python3 scripts/verify_freertos_posix.py
+
+verify-rt-thread:
+	python3 scripts/verify_rtthread_sim.py
+
+verify-examples:
+	python3 scripts/verify_examples.py all
+
+verify-all: verify-examples verify-freertos verify-rt-thread
 
 clean:
 	rm -rf build build-sanitize build-size build-min

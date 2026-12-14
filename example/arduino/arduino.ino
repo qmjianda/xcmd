@@ -1,12 +1,11 @@
 /*
- * @Author: your name
- * @Date: 2021-09-22 22:54:42
- * @Description: Arduino port using the two-callback API
+ * Arduino port using the two-callback API.
+ *
+ * Run `python3 init.py` first: it copies the core C sources and headers into
+ * this sketch directory. Then open this file in the Arduino IDE.
  */
+#define XCMD_CONFG_FILE "xcmd_confg.h"
 #include <Arduino.h>
-
-/* xcmd_confg.h is auto-detected by GCC (__has_include). For older
- * toolchains, add -DXCMD_CONFG_FILE='"xcmd_confg.h"' globally. */
 #include "xcmd.h"
 
 static xcmd_session_t session;
@@ -26,14 +25,17 @@ int cmd_get_char(uint8_t *ch)
 
 int cmd_put_char(uint8_t ch)
 {
-    Serial.write(ch);
-    return 1;
+    return Serial.write(ch) == 1 ? 1 : -1;
 }
 
 void setup() {
     Serial.begin(115200);
-    xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
-                             xcmd_term_get_ansi_ops());
+    if (xcmd_session_init_simple(&session, cmd_get_char, cmd_put_char,
+                                 xcmd_term_get_ansi_ops()) != 0) {
+        Serial.println("xcmd init failed");
+        return;
+    }
+    xcmd_session_exec(&session, "logo");
 }
 
 void loop() {

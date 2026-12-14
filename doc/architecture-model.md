@@ -166,12 +166,16 @@ extensions/
   vfs/                    # 独立库，核心不引用
   logging/                # 2.1
   telnet/                 # 2.1
-examples/
-  minimal/                # exec-only，验证 min profile
-  linux/                  # shell profile
-  linux-full/             # full profile（VFS）
-  esp_idf/
-  stm32/
+example/
+  linux/                  # 完整可运行（VFS 可选）
+  linux_min/              # core-only profile 演示
+  minimal/                # 两回调移植骨架
+  min_exec/               # min profile 演示
+  arduino/                # Arduino Serial 适配片段
+  esp_idf/                # ESP-IDF UART 适配片段
+  stm32/                  # STM32 SPL/HAL 适配片段（不含厂商库）
+  freertos/               # FreeRTOS 队列适配片段
+  rt-thread/              # RT-Thread 设备适配片段
 tests/
   test_main.c
   test_parser.c
@@ -1055,7 +1059,7 @@ fi
 - [x] `xcmd_cmd_register()` 查重，不再形成环
 - [x] `help <cmd>` / `cmd ?`；空行/纯空格不再崩
 - [x] 根 `Makefile` + `tests/` + `make sanitize` + `check-symbols`/`check-layering` + GitHub Actions
-- [x] Linux / Arduino / ESP-IDF / STM32F1/F4 / QEMU 示例迁移到新 API
+- [x] 软件栈适配片段：Linux / Arduino / ESP-IDF / STM32 SPL/HAL / FreeRTOS / RT-Thread（不携带厂商 SDK）
 - [x] key decoder + keymap 抽取（`xcmd_key.c` / `xcmd_keymap.c`）
 - [x] UTF-8 行编辑（`xcmd_utf8.c`；光标/删除/历史/提示符宽度）
 - [x] session 级 hook（`xcmd_ext` 移入 session）

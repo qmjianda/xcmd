@@ -130,10 +130,10 @@ static int cmd_print_color(int argc, char* argv[])
 }
 
 static const xcmd_cmd_t cmds[] = {
-    {"history", cmd_history, "show history list", NULL},
-    {"example", cmd_example, "example [-f|-i|-s] [val]", NULL},
-    {"delcmd",  cmd_delete_cmd, "delete cmd [val]", NULL},
-    {"color",   cmd_print_color, "printf color text", NULL},
+    {"history", cmd_history, "show history list", NULL, NULL},
+    {"example", cmd_example, "example [-f|-i|-s] [val]", NULL, NULL},
+    {"delcmd",  cmd_delete_cmd, "delete cmd [val]", NULL, NULL},
+    {"color",   cmd_print_color, "printf color text", NULL, NULL},
 };
 
 void test_cmd_init(void)
