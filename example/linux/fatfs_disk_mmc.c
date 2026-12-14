@@ -24,7 +24,7 @@ static DSTATUS m_disk_initialize(void)
 {
     if(access("./fatfs.img", F_OK) != 0)
     {
-        mmc_fd = open("./fatfs.img", O_CREAT|O_RDWR);
+        mmc_fd = open("./fatfs.img", O_CREAT|O_RDWR, 0666);
         if(mmc_fd >= 0)
         {
             char buf[MMC_DISK_SECTION_SIZE] = {0};
@@ -42,37 +42,54 @@ static DSTATUS m_disk_initialize(void)
     return RES_OK;
 }
 
+static int mmc_range_ok(LBA_t sector, UINT count)
+{
+    if (sector >= MMC_DISK_SECTION_COUNT) {
+        return 0;
+    }
+    if (count > MMC_DISK_SECTION_COUNT - (UINT)sector) {
+        return 0;
+    }
+    return 1;
+}
+
 static DRESULT m_disk_read(BYTE *buff, LBA_t sector, UINT count)
 {
     DRESULT ret = RES_ERROR;
+    if (!buff || !mmc_range_ok(sector, count)) {
+        return RES_PARERR;
+    }
     mmc_fd = open("./fatfs.img", O_RDWR);
     if(mmc_fd >= 0)
     {
-        lseek(mmc_fd, sector*MMC_DISK_SECTION_SIZE, L_SET);
-        int read_len = read(mmc_fd, buff, count*MMC_DISK_SECTION_SIZE);
-        if(read_len == count*MMC_DISK_SECTION_SIZE)
+        lseek(mmc_fd, (off_t)sector * MMC_DISK_SECTION_SIZE, SEEK_SET);
+        ssize_t read_len = read(mmc_fd, buff, count * MMC_DISK_SECTION_SIZE);
+        if(read_len == (ssize_t)(count * MMC_DISK_SECTION_SIZE))
         {
             ret = RES_OK;
         }
     }
-    close(mmc_fd);
+    if (mmc_fd >= 0) close(mmc_fd);
     return ret;
 }
 
 static DRESULT m_disk_write(const BYTE *buff, LBA_t sector, UINT count)
 {
     DRESULT ret = RES_ERROR;
+    if (!buff || !mmc_range_ok(sector, count)) {
+        return RES_PARERR;
+    }
     mmc_fd = open("./fatfs.img", O_RDWR);
     if(mmc_fd >= 0)
     {
-        lseek(mmc_fd, sector*MMC_DISK_SECTION_SIZE, L_SET);
-        int write_len = write(mmc_fd, buff, count*MMC_DISK_SECTION_SIZE);
-        if(write_len == count*MMC_DISK_SECTION_SIZE)
+        lseek(mmc_fd, (off_t)sector * MMC_DISK_SECTION_SIZE, SEEK_SET);
+        ssize_t write_len = write(mmc_fd, buff, count * MMC_DISK_SECTION_SIZE);
+        if(write_len == (ssize_t)(count * MMC_DISK_SECTION_SIZE))
         {
             ret = RES_OK;
         }
     }
-    close(mmc_fd);
+    if (mmc_fd >= 0) close(mmc_fd);
     return ret;
 }
 

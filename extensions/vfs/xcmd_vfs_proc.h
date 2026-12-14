@@ -7,9 +7,13 @@
 extern "C" {
 #endif
 
-/* 伪文件操作接口 */
+/* 伪文件操作接口
+ *
+ * read: 从 offset 处最多读取 len 字节到 buf，返回读取字节数；0 表示 EOF，<0 表示错误。
+ * size: 可选；返回当前内容总大小。若未提供，则持续调用 read 直到返回 0。
+ */
 typedef struct {
-    int (*read)(void *user_data, void *buf, uint32_t len);
+    int (*read)(void *user_data, uint32_t offset, void *buf, uint32_t len);
     int (*write)(void *user_data, const void *buf, uint32_t len);
     uint32_t (*size)(void *user_data);
 } xcmd_proc_ops_t;

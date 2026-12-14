@@ -22,7 +22,7 @@ DSTATUS disk_status (
 {
     DiskIo_t * disk = NULL;
 	disk = f_disk_get(pdrv);
-    if(disk)
+    if(disk && disk->disk_status)
     {
        return disk->disk_status();
     }
@@ -41,7 +41,7 @@ DSTATUS disk_initialize (
 {
 	DiskIo_t * disk = NULL;
 	disk = f_disk_get(pdrv);
-    if(disk)
+    if(disk && disk->disk_initialize)
     {
        return disk->disk_initialize();
     }
@@ -63,7 +63,7 @@ DRESULT disk_read (
 {
 	DiskIo_t * disk = NULL;
 	disk = f_disk_get(pdrv);
-    if(disk)
+    if(disk && disk->disk_read)
     {
        return disk->disk_read(buff, sector, count);
     }
@@ -88,7 +88,7 @@ DRESULT disk_write (
 {
     DiskIo_t * disk = NULL;
 	disk = f_disk_get(pdrv);
-    if(disk)
+    if(disk && disk->disk_write)
     {
        return disk->disk_write(buff, sector, count);
     }
@@ -110,7 +110,7 @@ DRESULT disk_ioctl (
 {
 	DiskIo_t * disk = NULL;
 	disk = f_disk_get(pdrv);
-    if(disk)
+    if(disk && disk->disk_ioctl)
     {
        return disk->disk_ioctl(cmd, buff);
     }

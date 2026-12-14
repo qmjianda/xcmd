@@ -20,16 +20,33 @@ static DSTATUS m_disk_initialize(void)
     return 0;
 }
 
+static int ram_range_ok(LBA_t sector, UINT count)
+{
+    if (sector >= RAM_DISK_SECTION_COUNT) {
+        return 0;
+    }
+    if (count > RAM_DISK_SECTION_COUNT - (UINT)sector) {
+        return 0;
+    }
+    return 1;
+}
+
 static DRESULT m_disk_read(BYTE *buff, LBA_t sector, UINT count)
 {
+    if (!buff || !ram_range_ok(sector, count)) {
+        return RES_ERROR;
+    }
     memcpy(buff, &ram_buf[sector], count * RAM_DISK_SECTION_SIZE);
-    return 0;
+    return RES_OK;
 }
 
 static DRESULT m_disk_write(const BYTE *buff, LBA_t sector, UINT count)
 {
+    if (!buff || !ram_range_ok(sector, count)) {
+        return RES_ERROR;
+    }
     memcpy(&ram_buf[sector], buff, count * RAM_DISK_SECTION_SIZE);
-    return 0;
+    return RES_OK;
 }
 
 static DRESULT m_disk_ioctl(BYTE cmd, void *buff)

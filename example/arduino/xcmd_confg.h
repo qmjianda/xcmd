@@ -6,4 +6,7 @@
 #define XCMD_HISTORY_MAX_NUM   (0)
 #define XCMD_PARAM_MAX_NUM     (8)
 
+/* Demo examples keep the optional logo banner; set 0 to drop it. */
+#define XCMD_ENABLE_LOGO       (1)
+
 #endif /* XCMD_CONFG_H */

@@ -1,4 +1,5 @@
 #include "xcmd_cmd.h"
+#include "xcmd_session.h"
 #include <string.h>
 
 static const xcmd_cmd_t *g_cmds[XCMD_CMD_MAX_NUM];
@@ -123,4 +124,33 @@ int xcmd_complete_default(const char *word, char *matches[], int max) {
 
 xcmd_complete_cb xcmd_get_path_complete(void) {
     return g_path_complete_cb;
+}
+
+int xcmd_subcmd_dispatch(int argc, char *argv[],
+                         const xcmd_subcmd_t *cmds, int count)
+{
+    if (!argv || !cmds || count <= 0) return -1;
+
+    if (argc < 2) {
+        xcmd_session_print_current("Usage: %s <subcommand>\r\n",
+                                   argv[0] ? argv[0] : "cmd");
+        for (int i = 0; i < count; i++) {
+            if (cmds[i].name) {
+                xcmd_session_print_current("  %-12s %s\r\n",
+                                           cmds[i].name,
+                                           cmds[i].help ? cmds[i].help : "");
+            }
+        }
+        return -1;
+    }
+
+    for (int i = 0; i < count; i++) {
+        if (cmds[i].name && strcmp(cmds[i].name, argv[1]) == 0) {
+            if (!cmds[i].func) return -1;
+            return cmds[i].func(argc - 1, argv + 1);
+        }
+    }
+
+    xcmd_session_print_current("Unknown subcommand: %s\r\n", argv[1]);
+    return -1;
 }

@@ -19,7 +19,7 @@ int xcmd_parse_argv(char *line, char *argv[], int max)
     dst = line;
 
     for (;;) {
-        int in_quote = 0;
+        char quote = 0;
         char c;
 
         while (*src && parser_is_space(*src)) {
@@ -37,13 +37,13 @@ int xcmd_parse_argv(char *line, char *argv[], int max)
         while (*src) {
             c = *src;
 
-            if (in_quote) {
-                if (c == '"') {
+            if (quote) {
+                if (c == quote) {
                     src++;
-                    in_quote = 0;
+                    quote = 0;
                     continue;
                 }
-                if (c == '\\') {
+                if (c == '\\' && quote == '"') {
                     src++;
                     if (!*src) {
                         return XCMD_PARSE_ERROR;
@@ -56,9 +56,9 @@ int xcmd_parse_argv(char *line, char *argv[], int max)
                 if (parser_is_space(c)) {
                     break;
                 }
-                if (c == '"') {
+                if (c == '"' || c == '\'') {
                     src++;
-                    in_quote = 1;
+                    quote = c;
                     continue;
                 }
                 if (c == '\\') {
@@ -73,7 +73,7 @@ int xcmd_parse_argv(char *line, char *argv[], int max)
             }
         }
 
-        if (in_quote) {
+        if (quote) {
             return XCMD_PARSE_ERROR;
         }
 

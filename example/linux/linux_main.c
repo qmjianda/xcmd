@@ -21,6 +21,9 @@
 #include "xcmd_proc_confg.h"
 #include "xcmd_vfs_dev.h"
 #include "ex_redirect.h"
+#include "xcmd_debug_cmds.h"
+#include "xcmd_xfer.h"
+#include "xcmd_log.h"
 
 static volatile int g_exit_requested = 0;
 
@@ -34,7 +37,7 @@ static int cmd_exit(int argc, char* argv[])
 }
 
 static const xcmd_cmd_t linux_cmds[] = {
-    {"exit", cmd_exit, "exit the program", NULL},
+    {"exit", cmd_exit, "exit the program"},
 };
 
 static struct termios g_old_term;
@@ -130,6 +133,17 @@ int main(void)
     /* Register built-in devices */
     xcmd_vfs_dev_register((xcmd_dev_t *)&xcmd_dev_null);
     xcmd_vfs_dev_register((xcmd_dev_t *)&xcmd_dev_zero);
+
+    /* Named backends used by the "mount" command */
+    if (xcmd_vfs_backend_register("fatfs", &xcmd_vfs_fatfs_ops,
+                                  &fatfs_backend, 0) != 0 ||
+        xcmd_vfs_backend_register("proc", xcmd_vfs_proc_get_ops(),
+                                  NULL, 0) != 0 ||
+        xcmd_vfs_backend_register("dev", xcmd_vfs_dev_get_ops(),
+                                  NULL, 0) != 0) {
+        printf("Failed to register VFS backends\r\n");
+        return -1;
+    }
     
     const xcmd_term_ops_t *term_ops = xcmd_term_get_ansi_ops();
     if (!term_ops) {
@@ -148,11 +162,29 @@ int main(void)
     ex_cmds_init();
     socket_cmds_init();
     ex_list_init();
-    xcmd_vfs_register_cmds(sess);
+    if (xcmd_vfs_register_cmds(sess) != 0) {
+        printf("Failed to register VFS commands\r\n");
+        return -1;
+    }
     ex_redirect_init();
+    if (xcmd_debug_cmds_register() != 0) {
+        printf("Failed to register debug commands\r\n");
+        return -1;
+    }
+    if (xcmd_xfer_register_cmds() != 0) {
+        printf("Failed to register xfer commands\r\n");
+        return -1;
+    }
+    xcmd_log_init();
+    xcmd_log_puts("xcmder boot\r\n");
+    if (xcmd_log_register_cmds() != 0) {
+        printf("Failed to register log command\r\n");
+        return -1;
+    }
     xcmd_cmd_register(linux_cmds, sizeof(linux_cmds)/sizeof(xcmd_cmd_t));
     
-    printf("\r\nVFS initialized. Try 'ls', 'mkdir test', 'touch file.txt' commands.\r\n");
+    printf("\r\nVFS initialized. Try 'ls', 'mount', 'stat /', 'mkdir test', 'touch file.txt'.\r\n");
+    printf("Debug: 'md 0x... 16', 'mw 0x... 0x12345678', 'hexdump /test.txt', 'log'\r\n");
     printf("Redirect test: 'redirect_test > /test.txt' or 'redirect_test > /dev/null'\r\n\r\n");
     
     xcmd_session_exec(sess, "logo");

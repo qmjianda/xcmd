@@ -36,6 +36,7 @@ typedef enum {
     XCMD_KEY_CTRL_K,
     XCMD_KEY_CTRL_L,
     XCMD_KEY_CTRL_U,
+    XCMD_KEY_CTRL_W,
 } xcmd_key_code_t;
 
 typedef struct {
@@ -69,6 +70,7 @@ typedef enum {
     XCMD_ACT_END,
     XCMD_ACT_DELETE_TO_START,
     XCMD_ACT_DELETE_TO_END,
+    XCMD_ACT_DELETE_WORD,
     XCMD_ACT_HISTORY_PREV,
     XCMD_ACT_HISTORY_NEXT,
     XCMD_ACT_COMPLETE,

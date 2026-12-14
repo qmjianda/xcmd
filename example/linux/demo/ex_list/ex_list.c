@@ -269,12 +269,12 @@ static int List_traverse(int argc, char* argv[])
 }
 
 static const xcmd_cmd_t cmds[] = {
-    {"list",   list_test, "list test demo", NULL},
-    {"list1",   list_note_del, "list note del demo", NULL},
-    {"list2",   list_note_rep, "list note replace demo", NULL},
-    {"list3",   list_note_del_insert, "list note del and insert demo", NULL},
-    {"list4",   List_to_merge, "List to merge", NULL},
-    {"list5",   List_traverse, "List to merge", NULL},
+    {"list",   list_test, "list test demo"},
+    {"list1",   list_note_del, "list note del demo"},
+    {"list2",   list_note_rep, "list note replace demo"},
+    {"list3",   list_note_del_insert, "list note del and insert demo"},
+    {"list4",   List_to_merge, "List to merge"},
+    {"list5",   List_traverse, "List to merge"},
 };
 
 void ex_list_init(void)

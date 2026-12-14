@@ -82,7 +82,6 @@ int main(void)
     xcmd_cmd_register(cmds, sizeof(cmds) / sizeof(cmds[0]));
 
     printf("xcmd core-only shell. Type 'help' or 'exit'.\r\n");
-    xcmd_session_exec(&shell, "logo");
 
     term_raw();
     atexit(term_restore);

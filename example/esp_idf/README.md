@@ -50,7 +50,7 @@ target_compile_definitions(${COMPONENT_LIB} PRIVATE
     XCMD_CONFG_FILE="xcmd_confg.h")
 ```
 
-当前 `main/CMakeLists.txt` 直接把 `src/*.c` 和 `extensions/test/test.c` 编进
+当前 `main/CMakeLists.txt` 直接把 `src/*.c` 和 `example/linux/demo/test/test.c` 编进
 main 组件；这是为了示例简单。正式项目建议把 xcmd 做成独立 component。
 
 ## 可选：QEMU

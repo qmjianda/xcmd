@@ -1,8 +1,5 @@
 #include "xcmd_term.h"
 #include "xcmd_io.h"
-#include <stdarg.h>
-#include <stdio.h>
-#include <string.h>
 
 
 /*光标操作符，其中0x1B是ESC，只适用于xcmd_print函数*/
@@ -35,6 +32,27 @@
 #define EL_ALL      "\x1B[2K"    /* 清除整行 */
 
 
+static void ansi_emit_num(xcmd_term_t *term, char final, uint32_t num) {
+    char buf[12];
+    char digits[10];
+    size_t n = 0;
+    size_t d = 0;
+
+    if (!term || !term->io) return;
+
+    buf[n++] = '\x1B';
+    buf[n++] = '[';
+    do {
+        digits[d++] = (char)('0' + (num % 10));
+        num /= 10;
+    } while (num != 0);
+    while (d > 0) {
+        buf[n++] = digits[--d];
+    }
+    buf[n++] = final;
+    xcmd_io_write(term->io, buf, n);
+}
+
 static void ansi_clear_line(xcmd_term_t *term) {
     if (term->io) {
         xcmd_io_puts(term->io, EL_ALL);
@@ -49,37 +67,30 @@ static void ansi_clear_to_eol(xcmd_term_t *term) {
 }
 
 static void ansi_cursor_left(xcmd_term_t *term, uint16_t n) {
-    if (term->io && n > 0) {
-        snprintf(term->buff, sizeof(term->buff), CUB(n));
-        xcmd_io_puts(term->io, term->buff);
+    if (n > 0) {
+        ansi_emit_num(term, 'D', n);
     }
 }
 
 static void ansi_cursor_right(xcmd_term_t *term, uint16_t n) {
-    if (term->io && n > 0) {
-        snprintf(term->buff, sizeof(term->buff), CUF(n));
-        xcmd_io_puts(term->io, term->buff);
+    if (n > 0) {
+        ansi_emit_num(term, 'C', n);
     }
 }
 
 static void ansi_cursor_set(xcmd_term_t *term, uint16_t pos) {
-    if (term->io) {
-        snprintf(term->buff, sizeof(term->buff), CHA(pos + 1));
-        xcmd_io_puts(term->io, term->buff);
-    }
+    ansi_emit_num(term, 'G', (uint32_t)pos + 1U);
 }
 
 static void ansi_insert_chars(xcmd_term_t *term, uint16_t n) {
-    if (term->io && n > 0) {
-        snprintf(term->buff, sizeof(term->buff), ICH(n));
-        xcmd_io_puts(term->io, term->buff);
+    if (n > 0) {
+        ansi_emit_num(term, '@', n);
     }
 }
 
 static void ansi_delete_chars(xcmd_term_t *term, uint16_t n) {
-    if (term->io && n > 0) {
-        snprintf(term->buff, sizeof(term->buff), DCH(n));
-        xcmd_io_puts(term->io, term->buff);
+    if (n > 0) {
+        ansi_emit_num(term, 'P', n);
     }
 }
 

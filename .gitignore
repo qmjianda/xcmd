@@ -8,6 +8,7 @@ build-*/
 
 #file
 xcmder
+xcmd_device_debug
 *.map
 *.bin
 *.elf
@@ -19,3 +20,6 @@ xcmder
 #python
 __pycache__/
 *.pyc
+.pytest_cache/
+*.egg-info/
+xcmd-logs/

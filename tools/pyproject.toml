@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xcmd-tool"
+version = "0.1.0"
+description = "Host-side Python terminal, transfer, logging and symbol tool for xcmd MCU shells"
+requires-python = ">=3.9"
+dependencies = ["pyserial>=3.5"]
+
+[project.optional-dependencies]
+elf = ["pyelftools>=0.29"]
+
+[project.scripts]
+xcmd-tool = "xcmd_tool.cli:main"
+xcmd-term = "xcmd_tool.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["xcmd_tool*"]

@@ -13,9 +13,10 @@ extern "C" {
  *
  * Supported syntax:
  *   - spaces / tabs separate arguments
- *   - "..." groups an argument, including spaces
- *   - \" \\ \  escape the next character
- *   - "" produces an empty argument
+ *   - "..." and '...' group an argument, including spaces
+ *   - inside double quotes, \" \\ \  escape the next character
+ *   - single quotes are literal (no escape processing)
+ *   - "" / '' produce an empty argument
  *
  * @param line  mutable input line
  * @param argv  output token pointers (points into line)

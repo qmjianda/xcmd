@@ -29,7 +29,6 @@ typedef struct {
 struct xcmd_term {
     const xcmd_term_ops_t *ops;
     xcmd_io_t *io;
-    char buff[32];
 };
 
 int xcmd_term_init(xcmd_term_t *term, const xcmd_term_ops_t *ops);

@@ -1,6 +1,7 @@
 #ifndef XCMD_CMD_H
 #define XCMD_CMD_H
 
+#include "xcmd_default_confg.h"
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
@@ -31,10 +32,6 @@ struct xcmd_cmd {
     const char *name;
     int (*func)(int argc, char *argv[]);
     const char *help;
-    xcmd_complete_cb complete;
-    /* Deprecated: kept for source compatibility; the registry no longer
-     * writes this field. Command tables may be static const. */
-    xcmd_cmd_t *next;
 };
 
 int xcmd_cmd_register(const xcmd_cmd_t *cmds, int count);
@@ -45,6 +42,21 @@ int xcmd_cmd_count(void);
 const xcmd_cmd_t* xcmd_cmdlist_get(void);
 int xcmd_cmd_unregister(const char *name);
 const char* xcmd_cmd_get_name(const xcmd_cmd_t *cmd);
+
+/* Minimal subcommand dispatch table (no dynamic allocation, no tree). */
+typedef struct xcmd_subcmd {
+    const char *name;
+    int (*func)(int argc, char *argv[]);
+    const char *help;
+} xcmd_subcmd_t;
+
+/**
+ * Dispatch argv[1] to a xcmd_subcmd_t entry. The selected handler is called
+ * with (argc - 1, argv + 1), so its argv[0] is the subcommand name.
+ * Prints usage/null errors to the current session when no subcommand matches.
+ */
+int xcmd_subcmd_dispatch(int argc, char *argv[],
+                         const xcmd_subcmd_t *cmds, int count);
 
 int xcmd_unregister_cmd(const char *cmd);
 

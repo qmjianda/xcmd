@@ -67,30 +67,6 @@ static int cmd_example(int argc, char* argv[])
     return 0;
 }
 
-static int cmd_history(int argc, char* argv[])
-{
-    uint16_t len = xcmd_session_history_len(xcmd_session_get_current());
-
-    do
-    {
-        xcmd_session_history_next_current();
-    }while(len--);
-
-    while(1)
-    {
-        const char *line = xcmd_session_history_prev_current();
-        if(line)
-        {
-            xcmd_session_print_current("%s\r\n", line);
-        }
-        else
-        {
-            break;
-        }
-    }
-    return 0;
-}
-
 static int cmd_delete_cmd(int argc, char* argv[])
 {
     int res = 0;
@@ -130,10 +106,9 @@ static int cmd_print_color(int argc, char* argv[])
 }
 
 static const xcmd_cmd_t cmds[] = {
-    {"history", cmd_history, "show history list", NULL, NULL},
-    {"example", cmd_example, "example [-f|-i|-s] [val]", NULL, NULL},
-    {"delcmd",  cmd_delete_cmd, "delete cmd [val]", NULL, NULL},
-    {"color",   cmd_print_color, "printf color text", NULL, NULL},
+    {"example", cmd_example, "example [-f|-i|-s] [val]"},
+    {"delcmd",  cmd_delete_cmd, "delete cmd [val]"},
+    {"color",   cmd_print_color, "printf color text"},
 };
 
 void test_cmd_init(void)

@@ -59,6 +59,30 @@ extern   "C" {
 #define XCMD_ENABLE_UTF8        XCMD_ENABLE_INTERACTIVE
 #endif
 
+/* Optional line-only input for builds with XCMD_ENABLE_INTERACTIVE=0.
+ * Collects bytes until CR/LF and runs the normal command dispatcher. It does
+ * not echo, print a prompt, edit, keep history or complete; a host terminal
+ * (for example tools/xcmd_tool) provides those features. */
+#ifndef XCMD_ENABLE_LINE_INPUT
+#define XCMD_ENABLE_LINE_INPUT  0
+#endif
+
+#if XCMD_ENABLE_INTERACTIVE && XCMD_ENABLE_LINE_INPUT
+#error "XCMD_ENABLE_LINE_INPUT requires XCMD_ENABLE_INTERACTIVE=0"
+#endif
+
+/* Optional built-in "logo" command (ASCII art + __DATE__/__TIME__).
+ * Off by default to keep resource-constrained device builds small. */
+#ifndef XCMD_ENABLE_LOGO
+#define XCMD_ENABLE_LOGO        0
+#endif
+
+/* Use the C library vsnprintf() instead of the built-in small formatter.
+ * The built-in formatter avoids linking full printf on MCUs. */
+#ifndef XCMD_USE_LIBC_PRINTF
+#define XCMD_USE_LIBC_PRINTF    0
+#endif
+
 #if XCMD_PRINT_BUF_MAX_LENGTH <  (XCMD_LINE_MAX_LENGTH+32)
 #undef XCMD_PRINT_BUF_MAX_LENGTH
 #define XCMD_PRINT_BUF_MAX_LENGTH   (XCMD_LINE_MAX_LENGTH+32)

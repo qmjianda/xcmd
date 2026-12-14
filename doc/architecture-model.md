@@ -164,8 +164,13 @@ src/
   xcmd_default_cmds.c     # help / clear
 extensions/
   vfs/                    # 独立库，核心不引用
+  debug_cmds/             # 可选 md / mw / hexdump / exec
+  log/                    # 可选静态环形日志
+  xfer/                   # 可选 XMODEM-CRC rx / tx（依赖 VFS）
   logging/                # 2.1
   telnet/                 # 2.1
+tools/
+  xcmd_tool/              # 主机侧 Python 工具（终端/日志/监控/符号/传输）
 example/
   linux/                  # 完整可运行（VFS 可选）
   linux_min/              # core-only profile 演示
@@ -827,6 +832,12 @@ Arduino：
 
 #ifndef XCMD_ENABLE_UTF8
 #define XCMD_ENABLE_UTF8 (XCMD_ENABLE_INTERACTIVE)
+#endif
+
+/* Optional line-only input when XCMD_ENABLE_INTERACTIVE=0; the host tool
+ * (tools/xcmd_tool) supplies prompt/editing/history on top of complete lines. */
+#ifndef XCMD_ENABLE_LINE_INPUT
+#define XCMD_ENABLE_LINE_INPUT 0
 #endif
 
 #ifndef XCMD_ENABLE_HOOKS

@@ -97,6 +97,7 @@ typedef struct xcmd_line_editor {
     const char *prompt;
     uint16_t prompt_len;
     uint16_t prompt_width;
+    uint16_t last_render_width;
     uint8_t prompt_drawn;
     uint8_t submitted;
     xcmd_key_decoder_t decoder;
@@ -164,6 +165,7 @@ void xcmd_le_word_right(xcmd_line_editor_t *le);
 
 void xcmd_le_delete_to_start(xcmd_line_editor_t *le);
 void xcmd_le_delete_to_end(xcmd_line_editor_t *le);
+void xcmd_le_delete_word(xcmd_line_editor_t *le);
 
 void xcmd_le_clear_line(xcmd_line_editor_t *le);
 void xcmd_le_reset_line(xcmd_line_editor_t *le);
@@ -178,6 +180,8 @@ void xcmd_le_history_append(xcmd_line_editor_t *le, const char *line);
 const char* xcmd_le_history_prev(xcmd_line_editor_t *le);
 const char* xcmd_le_history_next(xcmd_line_editor_t *le);
 const char* xcmd_le_history_current(xcmd_line_editor_t *le);
+const char* xcmd_le_history_get(const xcmd_line_editor_t *le, uint16_t index);
+void xcmd_le_history_clear(xcmd_line_editor_t *le);
 void xcmd_le_history_reset(xcmd_line_editor_t *le);
 uint16_t xcmd_le_history_count(xcmd_line_editor_t *le);
 #endif
@@ -198,6 +202,7 @@ int xcmd_le_key_ctrl_a(xcmd_line_editor_t *le, const char *key);
 int xcmd_le_key_ctrl_e(xcmd_line_editor_t *le, const char *key);
 int xcmd_le_key_ctrl_u(xcmd_line_editor_t *le, const char *key);
 int xcmd_le_key_ctrl_k(xcmd_line_editor_t *le, const char *key);
+int xcmd_le_key_ctrl_w(xcmd_line_editor_t *le, const char *key);
 int xcmd_le_key_ctrl_l(xcmd_line_editor_t *le, const char *key);
 int xcmd_le_key_ctrl_c(xcmd_line_editor_t *le, const char *key);
 

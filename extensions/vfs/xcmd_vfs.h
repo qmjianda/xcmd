@@ -13,6 +13,17 @@
 #include <stdint.h>
 #include <stddef.h>
 
+/* Include the same user configuration entry as the core headers so that
+ * XCMD_VFS_* options can be placed in xcmd_confg.h (or set with
+ * -DXCMD_CONFG_FILE='"xcmd_confg.h"'). */
+#ifdef XCMD_CONFG_FILE
+#include XCMD_CONFG_FILE
+#elif defined(__has_include)
+#  if __has_include("xcmd_confg.h")
+#    include "xcmd_confg.h"
+#  endif
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -25,6 +36,10 @@ extern "C" {
 #define XCMD_VFS_MAX_MOUNTS      4
 #endif
 
+#ifndef XCMD_VFS_MAX_SESSIONS
+#define XCMD_VFS_MAX_SESSIONS    4
+#endif
+
 #ifndef XCMD_VFS_MAX_OPEN_FILES
 #define XCMD_VFS_MAX_OPEN_FILES  8
 #endif
@@ -33,8 +48,45 @@ extern "C" {
 #define XCMD_VFS_PATH_MAX        128
 #endif
 
+/* A single name cannot be longer than a full path. Keeping this aligned with
+ * XCMD_VFS_PATH_MAX avoids truncating valid long file names returned by
+ * backends such as FatFS with LFN enabled. */
 #ifndef XCMD_VFS_NAME_MAX
-#define XCMD_VFS_NAME_MAX        64
+#define XCMD_VFS_NAME_MAX        XCMD_VFS_PATH_MAX
+#endif
+
+#ifndef XCMD_VFS_MAX_BACKENDS
+#define XCMD_VFS_MAX_BACKENDS    4
+#endif
+
+#ifndef XCMD_VFS_BACKEND_NAME_MAX
+#define XCMD_VFS_BACKEND_NAME_MAX 16
+#endif
+
+/* Optional VFS features. Defaults favor small device-debug builds. */
+#ifndef XCMD_ENABLE_VFS_COMPLETE
+#define XCMD_ENABLE_VFS_COMPLETE 1
+#endif
+
+#ifndef XCMD_VFS_COMPLETE_MAX
+#define XCMD_VFS_COMPLETE_MAX    4
+#endif
+
+#ifndef XCMD_VFS_COMPLETE_BUF_LEN
+#define XCMD_VFS_COMPLETE_BUF_LEN 64
+#endif
+
+/* Command groups registered by xcmd_vfs_register_cmds(). */
+#ifndef XCMD_ENABLE_VFS_CMD_BASIC
+#define XCMD_ENABLE_VFS_CMD_BASIC 1
+#endif
+
+#ifndef XCMD_ENABLE_VFS_CMD_MODIFY
+#define XCMD_ENABLE_VFS_CMD_MODIFY 1
+#endif
+
+#ifndef XCMD_ENABLE_VFS_CMD_COPY
+#define XCMD_ENABLE_VFS_CMD_COPY  0
 #endif
 
 /*============================================================================
@@ -73,6 +125,7 @@ typedef struct {
 
 typedef struct {
     char path[XCMD_VFS_PATH_MAX];
+    const struct xcmd_vfs_ops *ops;
     void *fs_data;
     void *handle;
     struct xcmd_vfs *vfs;
@@ -106,6 +159,10 @@ struct xcmd_vfs_ops {
     int (*closedir)(xcmd_vfs_dir_t *dir);
 
     uint32_t (*getfree)(void *fs_data);
+
+    /* Optional: flush cached data of an open file (appended to keep
+     * positional initializers of existing backends source-compatible). */
+    int (*sync)(xcmd_vfs_file_t *file);
 };
 
 /* File handle */
@@ -120,7 +177,7 @@ struct xcmd_vfs_file {
 
 /* Mount point */
 typedef struct {
-    char mount_point[XCMD_VFS_NAME_MAX];
+    char mount_point[XCMD_VFS_PATH_MAX];
     const xcmd_vfs_ops_t *ops;
     void *fs_data;
     uint8_t mounted;
@@ -153,6 +210,7 @@ int xcmd_vfs_read(xcmd_vfs_file_t *file, void *buf, uint32_t len);
 int xcmd_vfs_write(xcmd_vfs_file_t *file, const void *buf, uint32_t len);
 int xcmd_vfs_seek(xcmd_vfs_file_t *file, uint32_t offset);
 uint32_t xcmd_vfs_tell(xcmd_vfs_file_t *file);
+int xcmd_vfs_sync(xcmd_vfs_file_t *file);
 
 /* Directory operations */
 int xcmd_vfs_stat(xcmd_vfs_t *vfs, const char *path, xcmd_vfs_stat_t *st);

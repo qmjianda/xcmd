@@ -21,6 +21,17 @@ static void mock_free_dir(void *fs_data, void *handle)
     (void)handle;
 }
 
+static int mock_stat(void *fs_data, const char *path, xcmd_vfs_stat_t *st)
+{
+    (void)fs_data;
+    memset(st, 0, sizeof(*st));
+    if (strcmp(path, "/") == 0 || strcmp(path, "/sub") == 0) {
+        st->attr = XCMD_VFS_ATTR_DIRECTORY;
+        return 0;
+    }
+    return -1;
+}
+
 static int mock_opendir(xcmd_vfs_dir_t *dir, const char *path)
 {
     (void)dir;
@@ -59,6 +70,7 @@ static int mock_closedir(xcmd_vfs_dir_t *dir)
 static const xcmd_vfs_ops_t mock_ops = {
     .alloc_dir_handle = mock_alloc_dir,
     .free_dir_handle = mock_free_dir,
+    .stat = mock_stat,
     .opendir = mock_opendir,
     .readdir = mock_readdir,
     .closedir = mock_closedir,
@@ -94,6 +106,17 @@ int main(void)
     n = xcmd_vfs_complete_path(NULL, "fi", 1, matches, 16);
     assert(n == 1);
     assert(strcmp(matches[0], "/file.txt") == 0);
+
+    /* Relative completion must use cwd, not always "/" */
+    assert(xcmd_vfs_chdir(xcmd_vfs_get_global(), "/sub") == 0);
+    n = xcmd_vfs_complete_path(NULL, "fi", 1, matches, 16);
+    assert(n == 1);
+    assert(strcmp(matches[0], "/sub/file.txt") == 0);
+
+    /* Absolute completion still works from a non-root cwd */
+    n = xcmd_vfs_complete_path(NULL, "/de", 1, matches, 16);
+    assert(n == 1);
+    assert(strcmp(matches[0], "/dev/") == 0);
 
     printf("VFS completion tests passed\n");
     return 0;

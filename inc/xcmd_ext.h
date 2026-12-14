@@ -1,6 +1,7 @@
 #ifndef XCMD_EXT_H
 #define XCMD_EXT_H
 
+#include "xcmd_default_confg.h"
 #include <stdint.h>
 
 #ifdef __cplusplus

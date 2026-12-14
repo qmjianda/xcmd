@@ -20,6 +20,9 @@ jobs:
       - name: Layering
         run: make check-layering
 
+      - name: Feature matrix
+        run: make check-matrix
+
       - name: ASan/UBSan tests
         run: make sanitize
 
@@ -32,11 +35,23 @@ jobs:
       - name: Linux full example
         run: make example-linux
 
-      - name: Size report
-        run: make size
+      - name: Device-debug example
+        run: make example-device-debug
+
+      - name: Size budget
+        run: make size-budget
+
+      - name: Device-debug size
+        run: make device-debug-size
 
       - name: Min profile size
         run: make min-size
+
+      - name: Python tool tests
+        run: |
+          python3 -m venv /tmp/xcmd-tools-venv
+          /tmp/xcmd-tools-venv/bin/pip install pyserial pytest pyelftools
+          PATH="/tmp/xcmd-tools-venv/bin:$PATH" make tools-test
 
   arm:
     runs-on: ubuntu-latest

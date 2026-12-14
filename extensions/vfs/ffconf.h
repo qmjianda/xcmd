@@ -4,6 +4,40 @@
 
 #define FFCONF_DEF	86631	/* Revision ID */
 
+/* Include the same user configuration entry as the xcmd core/VFS headers. */
+#ifdef XCMD_CONFG_FILE
+#include XCMD_CONFG_FILE
+#elif defined(__has_include)
+#  if __has_include("xcmd_confg.h")
+#    include "xcmd_confg.h"
+#  endif
+#endif
+
+/* FatFS size profiles (set XCMD_FATFS_PROFILE in xcmd_confg.h or CFLAGS):
+ *   0 = tiny      : 8.3 names, no LFN/Unicode table (default, smallest)
+ *   1 = ascii LFN : CP437 + ffunicode.c (~1.5 KB Flash)
+ *   2 = chinese LFN: CP936 + ffunicode.c (~176 KB Flash)
+ * Individual FF_* options below can still be overridden with -D. */
+#ifndef XCMD_FATFS_PROFILE
+#define XCMD_FATFS_PROFILE 0
+#endif
+#if XCMD_FATFS_PROFILE == 2
+#define FF_DEFAULT_CODE_PAGE 936
+#define FF_DEFAULT_USE_LFN 1
+#define FF_DEFAULT_MAX_LFN 255
+#define FF_DEFAULT_LFN_BUF 255
+#elif XCMD_FATFS_PROFILE == 1
+#define FF_DEFAULT_CODE_PAGE 437
+#define FF_DEFAULT_USE_LFN 1
+#define FF_DEFAULT_MAX_LFN 96
+#define FF_DEFAULT_LFN_BUF 96
+#else
+#define FF_DEFAULT_CODE_PAGE 437
+#define FF_DEFAULT_USE_LFN 0
+#define FF_DEFAULT_MAX_LFN 96
+#define FF_DEFAULT_LFN_BUF 96
+#endif
+
 /*---------------------------------------------------------------------------/
 / Function Configurations
 /---------------------------------------------------------------------------*/
@@ -30,29 +64,31 @@
 /  f_findnext(). (0:Disable, 1:Enable 2:Enable with matching altname[] too) */
 
 
-#define FF_USE_MKFS		1
+#ifndef FF_USE_MKFS
+#define FF_USE_MKFS		0
+#endif
 /* This option switches f_mkfs() function. (0:Disable or 1:Enable) */
 
 
-#define FF_USE_FASTSEEK	1
+#define FF_USE_FASTSEEK	0
 /* This option switches fast seek function. (0:Disable or 1:Enable) */
 
 
-#define FF_USE_EXPAND	1
+#define FF_USE_EXPAND	0
 /* This option switches f_expand function. (0:Disable or 1:Enable) */
 
 
-#define FF_USE_CHMOD	1
+#define FF_USE_CHMOD	0
 /* This option switches attribute manipulation functions, f_chmod() and f_utime().
 /  (0:Disable or 1:Enable) Also FF_FS_READONLY needs to be 0 to enable this option. */
 
 
-#define FF_USE_LABEL	1
+#define FF_USE_LABEL	0
 /* This option switches volume label functions, f_getlabel() and f_setlabel().
 /  (0:Disable or 1:Enable) */
 
 
-#define FF_USE_FORWARD	1
+#define FF_USE_FORWARD	0
 /* This option switches f_forward() function. (0:Disable or 1:Enable) */
 
 
@@ -84,7 +120,9 @@
 / Locale and Namespace Configurations
 /---------------------------------------------------------------------------*/
 
-#define FF_CODE_PAGE	936
+#ifndef FF_CODE_PAGE
+#define FF_CODE_PAGE	FF_DEFAULT_CODE_PAGE
+#endif
 /* This option specifies the OEM code page to be used on the target system.
 /  Incorrect code page setting can cause a file open failure.
 /
@@ -113,8 +151,12 @@
 */
 
 
-#define FF_USE_LFN		1
-#define FF_MAX_LFN		255
+#ifndef FF_USE_LFN
+#define FF_USE_LFN		FF_DEFAULT_USE_LFN
+#endif
+#ifndef FF_MAX_LFN
+#define FF_MAX_LFN		FF_DEFAULT_MAX_LFN
+#endif
 /* The FF_USE_LFN switches the support for LFN (long file name).
 /
 /   0: Disable LFN. FF_MAX_LFN has no effect.
@@ -145,15 +187,19 @@
 /  When LFN is not enabled, this option has no effect. */
 
 
-#define FF_LFN_BUF		255
+#ifndef FF_LFN_BUF
+#define FF_LFN_BUF		FF_DEFAULT_LFN_BUF
+#endif
+#ifndef FF_SFN_BUF
 #define FF_SFN_BUF		12
+#endif
 /* This set of options defines size of file name members in the FILINFO structure
 /  which is used to read out directory items. These values should be suffcient for
 /  the file names to read. The maximum possible length of the read file name depends
 /  on character encoding. When LFN is not enabled, these options have no effect. */
 
 
-#define FF_FS_RPATH		2
+#define FF_FS_RPATH		0
 /* This option configures support for relative path.
 /
 /   0: Disable relative path and remove related functions.
@@ -194,7 +240,7 @@
 
 
 #define FF_MIN_SS		512
-#define FF_MAX_SS		4096
+#define FF_MAX_SS		512
 /* This set of options configures the range of sector size to be supported. (512,
 /  1024, 2048 or 4096) Always set both 512 for most systems, generic memory card and
 /  harddisk, but a larger value may be required for on-board flash memory and some
@@ -224,7 +270,9 @@
 / System Configurations
 /---------------------------------------------------------------------------*/
 
-#define FF_FS_TINY		0
+#ifndef FF_FS_TINY
+#define FF_FS_TINY		1
+#endif
 /* This option switches tiny buffer configuration. (0:Normal or 1:Tiny)
 /  At the tiny configuration, size of file object (FIL) is shrinked FF_MAX_SS bytes.
 /  Instead of private sector buffer eliminated from the file object, common sector
@@ -237,7 +285,7 @@
 /  Note that enabling exFAT discards ANSI C (C89) compatibility. */
 
 
-#define FF_FS_NORTC		0
+#define FF_FS_NORTC		1
 #define FF_NORTC_MON	1
 #define FF_NORTC_MDAY	1
 #define FF_NORTC_YEAR	2020
@@ -263,7 +311,9 @@
 */
 
 
-#define FF_FS_LOCK		0
+#ifndef FF_FS_LOCK
+#define FF_FS_LOCK		8
+#endif
 /* The option FF_FS_LOCK switches file lock function to control duplicated file open
 /  and illegal operation to open objects. This option must be 0 when FF_FS_READONLY
 /  is 1.

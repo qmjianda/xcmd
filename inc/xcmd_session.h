@@ -25,6 +25,10 @@ struct xcmd_session {
     xcmd_term_t term;
 #if XCMD_ENABLE_INTERACTIVE
     xcmd_line_editor_t editor;
+#elif XCMD_ENABLE_LINE_INPUT
+    char line_input[XCMD_LINE_MAX_LENGTH + 1];
+    uint16_t line_input_len;
+    uint8_t line_input_overflow;
 #endif
 
     xcmd_io_t *stdin_io;
@@ -40,6 +44,7 @@ struct xcmd_session {
 
     uint8_t initialized;
     uint8_t session_id;
+    uint8_t suppress_newline;
 
     void *user_data;
 };

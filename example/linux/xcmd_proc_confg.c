@@ -13,16 +13,19 @@ static char cmdline_buffer[128] = "linux_main xcmd_example";
 static time_t startup_time = 0;
 
 /* version条目读回调 */
-static int proc_version_read(void *user_data, void *buf, uint32_t len)
+static int proc_version_read(void *user_data, uint32_t offset, void *buf, uint32_t len)
 {
     (void)user_data;
     const char *version = XCMD_VERSION_STRING;
     uint32_t version_len = strlen(version);
     
-    if (len > version_len) {
-        len = version_len;
+    if (offset >= version_len) {
+        return 0;
     }
-    memcpy(buf, version, len);
+    if (len > version_len - offset) {
+        len = version_len - offset;
+    }
+    memcpy(buf, version + offset, len);
     return (int)len;
 }
 
@@ -33,42 +36,62 @@ static uint32_t proc_version_size(void *user_data)
     return strlen(XCMD_VERSION_STRING);
 }
 
-/* uptime条目读回调 */
-static int proc_uptime_read(void *user_data, void *buf, uint32_t len)
+/* uptime条目内容格式化，size 与 read 必须基于同一内容长度 */
+static uint32_t proc_uptime_format(char *buf, size_t size)
 {
-    (void)user_data;
-    static char uptime_buf[32];
     time_t now = time(NULL);
     time_t uptime = now - startup_time;
-    
-    snprintf(uptime_buf, sizeof(uptime_buf), "%lu\n", (unsigned long)uptime);
-    uint32_t uptime_len = strlen(uptime_buf);
-    
-    if (len > uptime_len) {
-        len = uptime_len;
+    int n = snprintf(buf, size, "%lu\n", (unsigned long)uptime);
+
+    if (n < 0) {
+        return 0;
     }
-    memcpy(buf, uptime_buf, len);
+    if ((size_t)n >= size) {
+        return (uint32_t)(size - 1);
+    }
+    return (uint32_t)n;
+}
+
+/* uptime条目读回调 */
+static int proc_uptime_read(void *user_data, uint32_t offset, void *buf, uint32_t len)
+{
+    char uptime_buf[32];
+    uint32_t uptime_len;
+
+    (void)user_data;
+    uptime_len = proc_uptime_format(uptime_buf, sizeof(uptime_buf));
+    if (offset >= uptime_len) {
+        return 0;
+    }
+    if (len > uptime_len - offset) {
+        len = uptime_len - offset;
+    }
+    memcpy(buf, uptime_buf + offset, len);
     return (int)len;
 }
 
 /* uptime条目大小回调 */
 static uint32_t proc_uptime_size(void *user_data)
 {
+    char uptime_buf[32];
+
     (void)user_data;
-    /* 返回预估大小，实际读取时会重新计算 */
-    return 16;
+    return proc_uptime_format(uptime_buf, sizeof(uptime_buf));
 }
 
 /* cmdline条目读回调 */
-static int proc_cmdline_read(void *user_data, void *buf, uint32_t len)
+static int proc_cmdline_read(void *user_data, uint32_t offset, void *buf, uint32_t len)
 {
     (void)user_data;
     uint32_t cmdline_len = strlen(cmdline_buffer);
     
-    if (len > cmdline_len) {
-        len = cmdline_len;
+    if (offset >= cmdline_len) {
+        return 0;
     }
-    memcpy(buf, cmdline_buffer, len);
+    if (len > cmdline_len - offset) {
+        len = cmdline_len - offset;
+    }
+    memcpy(buf, cmdline_buffer + offset, len);
     return (int)len;
 }
 

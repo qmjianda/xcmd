@@ -7,7 +7,7 @@
  * @FilePath: /xcmd/example/linux/fatfs_port.c
  */
 #include "fatfs_port.h"
-#include <stdio.h>
+#include "xcmd_printf.h"
 
 static DiskIo_t * g_Disks[FF_VOLUMES] = {0};
 
@@ -53,33 +53,33 @@ ok:
 #ifndef FF_VOLUME_STRS
 
 #if FF_STR_VOLUME_ID == 1
-    snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%s:", volume_name);
+    xcmd_snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%s:", volume_name);
 #endif
 #if FF_STR_VOLUME_ID == 2
-    snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "/%s/", volume_name);
+    xcmd_snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "/%s/", volume_name);
 #endif
     VolumeStr[id] = volume_name;
     
 #else
 
 #if FF_STR_VOLUME_ID == 1
-    snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%s:", VolumeStr[id]);
+    xcmd_snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%s:", VolumeStr[id]);
 #endif
 #if FF_STR_VOLUME_ID == 2
-    snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "/%s/", VolumeStr[id]);
+    xcmd_snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "/%s/", VolumeStr[id]);
 #endif
 
 #endif
 
 #else
-    snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%d:", id);
+    xcmd_snprintf(disk->disk_path, MAX_VOL_NAME_LEN, "%d:", id);
 #endif
     return id;
 }
 
 DiskIo_t * f_disk_get(int id)
 {
-    if(id < FF_VOLUMES)
+    if(id >= 0 && id < FF_VOLUMES)
     {
         return g_Disks[id];
     }
@@ -88,7 +88,7 @@ DiskIo_t * f_disk_get(int id)
 
 char * f_disk_path(int id)
 {
-    if(id < FF_VOLUMES)
+    if(id >= 0 && id < FF_VOLUMES && g_Disks[id])
     {
         return g_Disks[id]->disk_path;
     }

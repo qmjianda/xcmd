@@ -41,6 +41,8 @@
 说明：
 
 - `linux_min` / `min_exec` 是 xcmd 的 **profile 演示**，不是两个平台。
+- `min_exec` 默认只支持 `exec()`；加上 `XCMD_ENABLE_LINE_INPUT=1` 后可由
+  `tools/xcmd_tool` 提供 PC 端行编辑（固件只收完整行，不链接行编辑器）。
 - `minimal/` 是移植骨架，展示“两个回调 + 一个 session”的最小写法。
 - `stm32/` 不包含 CMSIS、StdPeriph、HAL、启动文件或 Keil 工程；只包含
   `spl_port.c`、`hal_port.c`、`xcmd_confg.h` 和接线说明。

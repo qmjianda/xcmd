@@ -138,6 +138,7 @@ int xcmd_key_decode(xcmd_key_decoder_t *dec, uint8_t byte, xcmd_key_event_t *evt
     case 0x0B: return key_emit(evt, XCMD_KEY_CTRL_K, 0, XCMD_MOD_CTRL);
     case 0x0C: return key_emit(evt, XCMD_KEY_CTRL_L, 0, XCMD_MOD_CTRL);
     case 0x15: return key_emit(evt, XCMD_KEY_CTRL_U, 0, XCMD_MOD_CTRL);
+    case 0x17: return key_emit(evt, XCMD_KEY_CTRL_W, 0, XCMD_MOD_CTRL);
     default: break;
     }
 
